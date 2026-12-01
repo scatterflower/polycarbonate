@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polycarbonate</title>
+<meta name="theme-color" content="#232428">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Polycarbonate">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="navBtn" title="Menu"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#menu"/></svg></button>
+  <nav id="tabs">
+    <button data-tab="albums">Albums</button>
+    <button data-tab="artists">Artists</button>
+    <button data-tab="tracks">Tracks</button>
+    <button data-tab="playlists">Playlists</button>
+  </nav>
+  <button id="scopeBtn" class="hdrBtn" title="Show the full library or only what you have saved" hidden></button>
+  <button id="cdNow" hidden></button>
+  <button id="trkShuffle" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#shuffle"/></svg> Shuffle all</button>
+  <span id="trkCount" hidden></span>
+  <button id="filterChip" hidden></button>
+  <div id="searchWrap">
+    <svg class="ic searchIc" viewBox="0 0 24 24"><use href="lucide.svg#search"/></svg>
+    <input id="search" type="search" placeholder="" aria-label="Search" autocomplete="off">
+    <button id="searchClear" type="button" title="Clear search" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  </div>
+  <span id="scanStatus"></span>
+  <div class="menuWrap">
+    <button id="sortBtn" class="hdrBtn"></button>
+    <div id="sortMenu" class="dd" hidden></div>
+  </div>
+  <div class="menuWrap">
+    <button id="filterBtn" class="hdrBtn" title="Filter"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#funnel"/></svg></button>
+    <div id="filterMenu" class="dd" hidden></div>
+  </div>
+  <button id="npBtnTop" class="hdrBtn" title="Now playing" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#audio-lines"/></svg></button>
+  <button id="queueBtnTop" class="hdrBtn queueTgl" title="Queue"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-music"/></svg></button>
+  <div id="appMenuWrap">
+    <button id="appMenu" title="Menu"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#menu"/></svg></button>
+    <div id="appMenuDrop" hidden>
+      <button id="uploadBtn">Upload</button>
+      <button id="scan">Rescan library</button>
+      <button id="matchBtn">Match library</button>
+      <button id="batchBtn">Analyze library</button>
+      <button id="cdBtn" hidden>CD</button>
+      <button id="exportBtn">Library export</button>
+      <button id="variantsBtn">Variants</button>
+      <button id="settingsBtn">Settings</button>
+      <button id="switchBtn">Switch server</button>
+      <button id="pwBtn" hidden>Change password</button>
+      <button id="authBtn">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<nav id="rail"></nav>
+<main id="grid"></main>
+
+<main id="tracksView" hidden>
+  <div id="trkScroll">
+    <table id="trkTable">
+      <colgroup id="trkColGroup"></colgroup>
+      <thead><tr id="trkHead"></tr></thead>
+      <tbody id="trkBody"></tbody>
+    </table>
+  </div>
+</main>
+<div id="trkColsMenu" class="menu" hidden></div>
+
+<main id="playlistsView" hidden></main>
+<footer id="player">
+  <img id="npArt" alt="" hidden>
+  <div id="npMeta" hidden>
+    <div id="npTitle"><span class="mq"></span></div>
+    <div id="npSub"><span class="mq"></span></div>
+  </div>
+  <div class="menuWrap" id="volWrap">
+    <button id="volBtn" title="Volume"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#volume-2"/></svg></button>
+    <div class="menu" id="volPop" hidden>
+      <input id="vol" type="range" min="0" max="1" step="0.01" title="Volume">
+      <span id="volPct"></span>
+    </div>
+  </div>
+  <div id="npControls">
+    <button id="prev" title="Previous"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#skip-back"/></svg></button>
+    <button id="toggle" title="Play/Pause"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#play"/></svg></button>
+    <button id="next" title="Next"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#skip-forward"/></svg></button>
+    <button id="modeBtn" class="modeBtn"></button>
+    <button id="npQueue" class="queueTgl" title="Queue"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-music"/></svg></button>
+  </div>
+  <div id="npBar"><div id="npProgress"></div><div id="npThumb"></div></div>
+  <span id="npTime"><span id="npCur"></span><span class="npSep"> / </span><span id="npDur"></span></span>
+  <span id="bufHealth" hidden title="CD read-ahead"></span>
+  <div id="chainWrap">
+    <button id="chainChip" hidden></button>
+    <div id="chainPop" hidden></div>
+  </div>
+  <audio id="audio"></audio>
+  <audio id="audioB"></audio>
+</footer>
+
+<div id="toast" hidden></div>
+<div id="ctxMenu" class="menu" hidden></div>
+
+<div id="signinView" hidden>
+  <form id="signinForm">
+    <h2>Polycarbonate</h2>
+    <label class="siL" for="siServer">Server</label>
+    <select id="siServer"></select>
+    <input id="siUrl" type="text" placeholder="music.example.com" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" hidden>
+    <label class="siL" for="siUser">Account</label>
+    <input id="siUser" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <input id="siPass" type="password" placeholder="Password" autocomplete="current-password">
+    <div id="siErr" hidden></div>
+    <div id="siActions">
+      <button type="button" id="siCancel" class="act" hidden>Cancel</button>
+      <button type="submit" id="siSubmit">Sign in</button>
+    </div>
+  </form>
+</div>
+
+<button id="shareSignin2" class="act" hidden>Sign in</button>
+<div id="shareGone" hidden>
+  <div id="shareGoneBox">
+    <h2>Polycarbonate</h2>
+    <p>This link has expired or was removed.</p>
+    <button id="shareGoneSignin" class="act">Sign in</button>
+  </div>
+</div>
+
+<div id="modal" hidden>
+  <div id="modalBox"></div>
+</div>
+
+<nav id="crumbs" hidden></nav>
+
+<div id="navScrim" hidden></div>
+<aside id="navDrawer" class="shut" aria-label="Menu" inert>
+  <div id="navHead">
+    <span id="navTitle">Polycarbonate</span>
+    <button id="navClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  </div>
+  <div id="navBody"></div>
+</aside>
+
+<div id="queueScrim" hidden></div>
+<aside id="queueDrawer" class="shut" aria-label="Queue" inert>
+  <div id="queueHead">
+    <span id="queueTitle">Queue</span>
+    <span id="queueCount"></span>
+    <button id="queueSave" title="Save the queue as a playlist"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-plus"/></svg></button>
+    <button id="queueClear" title="Clear the queue"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-x"/></svg></button>
+    <button id="queueDrawerClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  </div>
+  <div id="queueList"></div>
+</aside>
+
+<div id="variantsView" hidden>
+  <button id="varClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  <h2>Variants</h2>
+  <div id="varSub"></div>
+  <div id="varList"></div>
+</div>
+
+<div id="settingsView" hidden>
+  <button id="setClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  <h2>Settings</h2>
+  <div id="setScreen" class="setBody"></div>
+</div>
+
+<div id="uploadView" hidden>
+  <button id="upClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  <h2>Upload</h2>
+  <div id="upSub"></div>
+  <div id="upBar">
+    <label class="upField"><span>Source</span><select id="upSource"></select></label>
+    <label class="upField"><span>Tags</span><select id="upFrom"><option value="none">Use the files' own tags</option><option value="mb">Match to MusicBrainz first</option><option value="discogs">Match to Discogs first</option></select></label>
+    <button id="upPickDir" class="primary">Choose folders</button>
+    <button id="upPickFiles" class="act">Choose files</button>
+    <button id="upLookup" class="act" hidden></button>
+    <input id="upDirIn" type="file" multiple webkitdirectory hidden>
+    <input id="upFileIn" type="file" multiple accept="audio/*,.flac,.dsf,.dff,.opus,.ogg,.m4a,.mp3,.wav,.jpg,.jpeg,.png" hidden>
+  </div>
+  <div id="upProg" hidden><div id="upProgBar"><div></div></div><span id="upProgText"></span></div>
+  <div id="upOpts" hidden>
+    <span class="mtWrite">Write</span>
+    <label class="mCheck"><input type="checkbox" checked disabled> ID</label>
+    <label class="mCheck"><input type="checkbox" id="upFill" checked> Missing tags</label>
+    <label class="mCheck"><input type="checkbox" id="upOver"> Differing tags</label>
+    <label class="mCheck"><input type="checkbox" id="upTitles"> Track titles</label>
+    <span class="mtSpacer"></span>
+    <button id="upConfirmHigh" class="act"></button>
+    <button id="upCommit" class="primary"></button>
+  </div>
+  <div id="upFound" hidden></div>
+  <div id="upList"></div>
+  <div id="upDrop"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#upload"/></svg><span>Drop album folders or files here</span></div>
+</div>
+
+<div id="matchView" hidden>
+  <button id="mtClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  <h2>Match library</h2>
+  <div id="mtSub"></div>
+  <div id="mtBar">
+    <select id="mtSource" aria-label="Source"><option value="mb">MusicBrainz</option><option value="discogs">Discogs</option></select>
+    <button id="mtGo" class="primary"></button>
+    <span id="mtProg"></span>
+  </div>
+  <div id="mtTabs" role="tablist"></div>
+  <div id="mtOpts">
+    <label class="mCheck"><input type="checkbox" id="mtAll"> <span id="mtAllLbl">Select all</span></label>
+    <span class="mtWrite">Write</span>
+    <label class="mCheck"><input type="checkbox" checked disabled> ID</label>
+    <label class="mCheck"><input type="checkbox" id="mtFill" checked> Missing tags</label>
+    <label class="mCheck"><input type="checkbox" id="mtOver"> Differing tags</label>
+    <label class="mCheck"><input type="checkbox" id="mtTitles"> Track titles</label>
+    <span class="mtSpacer"></span>
+    <button id="mtReject" class="act">Reject</button>
+    <button id="mtApply" class="primary"></button>
+  </div>
+  <div id="mtList"></div>
+</div>
+
+<div id="playlistView" hidden>
+  <button id="plClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  <div id="plHead">
+    <div id="plArt" class="plMosaic"></div>
+    <div id="plInfo">
+      <h2 id="plName"></h2>
+      <div id="plMeta"></div>
+      <div id="plActions">
+        <button id="plPlay" class="primary">Play</button>
+        <button id="plShuffle" class="act" title="Shuffle"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#shuffle"/></svg></button>
+        <button id="plQueue" class="act" title="Add to queue"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-plus"/></svg></button>
+        <button id="plRename" class="act" title="Rename"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#pencil"/></svg></button>
+        <button id="plDelete" class="act" title="Delete playlist"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#trash-2"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div id="plTracks"></div>
+</div>
+
+<div id="artistView" hidden>
+  <div id="arvBg"><img id="arvBgImg" alt=""></div>
+  <button id="arvClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  <h2 id="arvName"></h2>
+  <div id="arvMeta"></div>
+  <div id="arvAlbums"></div>
+</div>
+
+<div id="albumView" hidden>
+  <div id="avBg"><img id="avBgImg" alt=""></div>
+  <button id="avClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+  <div id="avHead">
+    <img id="avArt" alt="">
+    <div id="avInfo">
+      <h2 id="avTitle"></h2>
+      <div id="avArtist"></div>
+      <div id="avMeta"></div>
+      <div id="avVersions" hidden></div>
+      <div id="avActions">
+        <button id="avPlay" class="primary">Play</button>
+        <select id="avIdentify" hidden></select>
+        <button id="avRip" class="act" hidden>Rip…</button>
+        <button id="avStop" class="act" hidden>Stop</button>
+        <button id="avEject" class="act" hidden>Eject</button>
+        <button id="avSave" class="act" title="Add to my library" hidden></button>
+        <div class="menuWrap" id="avMenuWrap">
+          <button class="act" id="avMenuBtn"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#menu"/></svg></button>
+          <div class="menu" id="avMenu" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="avTracks"></div>
+</div>
+
+<div id="npView" hidden>
+  <div id="stBack"></div>
+  <canvas id="visCanvas"></canvas>
+  <div id="npvTop">
+    <img id="npvArt" alt="">
+    <div id="npvMeta">
+      <div id="npvTitle"></div>
+      <div id="npvSub"></div>
+    </div>
+    <div id="npvTools">
+      <select id="visSel"></select>
+      <button id="visParamsBtn" title="Visualization parameters"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#sliders-horizontal"/></svg></button>
+      <button id="npAddBtn" title="Add to playlist" aria-label="Add this track to a playlist" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-plus"/></svg></button>
+      <button id="lyrBtn" title="Lyrics"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#mic-vocal"/></svg></button>
+      <button id="queueBtn" class="queueTgl" title="Queue"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-music"/></svg></button>
+      <button id="fsBtn" title="Fullscreen"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#maximize"/></svg></button>
+      <button id="shareSignin" class="act" hidden>Sign in</button>
+      <button id="npvClose" title="Close"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#x"/></svg></button>
+    </div>
+  </div>
+  <div id="visParams" hidden></div>
+  <div id="staticView" hidden>
+    <div id="stBlock">
+      <img id="stArt" alt="">
+      <div id="stTitle"></div>
+      <div id="stSub"></div>
+      <div id="stFmt"></div>
+      <button id="sharePlay" class="primary" hidden>Play</button>
+    </div>
+  </div>
+  <div id="lyrPanel" hidden><div id="lyrBox"></div></div>
+</div>
+
+<script src="vis.js"></script>
+<script src="app.js"></script>
+<script src="userdata.js"></script>
+<script src="match.js"></script>
+<script src="upload.js"></script>
+<script src="cd.js"></script>
+</body>
+</html>

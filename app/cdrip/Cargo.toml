@@ -1,0 +1,18 @@
+[package]
+name = "cdrip"
+version = "0.1.0"
+description = "Audio CD extraction for the Polycarbonate app: drive access, verified reads, AccurateRip, FLAC"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+flacenc = "0.5"
+serde = { version = "1", features = ["derive"] }
+# AccurateRip is served over plain http, so no TLS stack is pulled in here.
+ureq = { version = "2", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_Security"] }

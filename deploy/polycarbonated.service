@@ -1,0 +1,39 @@
+[Unit]
+Description=Polycarbonate music library server
+After=network.target srv-music.mount
+RequiresMountsFor=/srv/music
+
+[Service]
+ExecStart=/usr/local/bin/polycarbonated -addr :8080 -library /srv/music -data /var/lib/polycarbonate
+Restart=on-failure
+RestartSec=2
+
+# Run unprivileged, as a dedicated account.
+User=polycarbonate
+Group=polycarbonate
+# New files (the SQLite DB holds tokens, the password hash, the Discogs token)
+# are owner-only.
+UMask=0077
+
+# Filesystem: read-only everywhere except the state dir and the library.
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/polycarbonate /srv/music
+PrivateTmp=true
+
+# Privilege and kernel hardening. (No MemoryDenyWriteExecute / SystemCallFilter:
+# the ffmpeg and metaflac subprocesses need room to run.)
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

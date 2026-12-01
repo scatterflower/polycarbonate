@@ -1,0 +1,33 @@
+name: Release
+
+# Pushing a tag like v0.2.0 builds everything CI builds and attaches it to a
+# GitHub release. (The iOS app is not built here: it needs the team's signing
+# identity. `make ios` on a Mac produces it.)
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Gather
+        run: |
+          mkdir release
+          find artifacts -type f -exec cp {} release/ \;
+          cd release && sha256sum * > SHA256SUMS && ls -l
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true

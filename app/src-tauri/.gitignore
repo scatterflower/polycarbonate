@@ -1,0 +1,5 @@
+target/
+gen/schemas/
+gen/apple/build/
+gen/apple/Externals/
+gen/apple/Pods/
