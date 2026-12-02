@@ -94,8 +94,14 @@ direct output and no CD support on Android.
   media session (notification and quick-settings player with cover and seek bar, lock screen,
   headset, Bluetooth and car buttons), a wake lock and a Wi-Fi lock while music plays. Buttons
   come back to the page as `polycarbonateMedia(action)`. Pulling out headphones pauses.
-  `MainActivity` resumes the web view straight after Android pauses it while music is playing,
-  and lets Play work without a touch (for those buttons).
+  `MainActivity` resumes the web view straight after Android pauses it while music is playing
+  (and again whenever playback is started from the background), and lets Play work without a
+  touch (for those buttons). The service stays in the foreground while paused too: once it
+  leaves, Android freezes the app within seconds and will not let it come back on its own, so
+  a Play from the notification would reach a frozen page. A pause left for half an hour ends
+  the session. At first play the app asks, once, to be exempt from battery optimisation.
+- **Back** closes what is on top (queue, menu, dialog), then goes back a page
+  (`polycarbonateBack` in `app.js`); from a top-level tab the app steps aside and keeps playing.
 - **Layout**: the web view is inset from the status bar, navigation bar and keyboard natively
   (a web view does not report these to the page reliably); system bar icons are light.
 - **Network**: plain-http servers are allowed (a home server address often is one).

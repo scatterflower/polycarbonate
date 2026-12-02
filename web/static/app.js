@@ -5815,6 +5815,25 @@ addEventListener("keydown", e => {
   if (did) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
+// Android's back button (the app calls this): close whatever is on top, the
+// same way Escape does for the layers that are not pages; then go back a page;
+// and at the top level say so, so the app steps aside instead of quitting.
+window.polycarbonateBack = () => {
+  const open = sel => [...document.querySelectorAll(sel)].some(x => !x.hidden);
+  if (!$("#signinView").hidden) return false;
+  if (open("#volPop, #chainPop, #ctxMenu, #trkColsMenu, #appMenuDrop, .menu, .dd:not(.sub)")) { closeMenus(); closeCtx(); $("#chainPop").hidden = true; return true; }
+  if (!modal.hidden) { closeModal(); return true; }
+  if (queueDrawerOpen()) { closeQueueDrawer(); return true; }
+  if ($("#navDrawer").classList.contains("open")) { closeNavDrawer(); return true; }
+  if (!$("#npView").hidden && !$("#visParams").hidden) { $("#visParams").hidden = true; return true; }
+  if (["albums", "artists", "tracks", "playlists"].includes(routeKind(curRoute))) {
+    if ($("#expander.open")) { closeExpander(true); return true; }
+    return false; // a top-level tab: nothing further back
+  }
+  history.back();
+  return true;
+};
+
 // ---------- accessibility ----------
 // Names: every icon-only button already has a tooltip; mirror it as the
 // accessible name (kept up to date as the UI re-renders).

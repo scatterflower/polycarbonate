@@ -36,6 +36,12 @@ import kotlin.concurrent.thread
 // switcher), a foreground notification so the app is not stopped in the
 // background, and wake and Wi-Fi locks so a stream keeps arriving with the
 // screen off.
+//
+// The service stays in the foreground while paused as well. Otherwise Android
+// freezes the app a few seconds after a pause in the background, and a Play
+// from the notification then reaches a frozen page (and the app is not allowed
+// to return to the foreground on its own from there). A pause left for half an
+// hour ends the session instead.
 class PlaybackService : Service() {
   companion object {
     /** Music is meant to be sounding (the page said so). */
@@ -54,7 +60,8 @@ class PlaybackService : Service() {
       if (!running && !playing) return
       val intent = Intent(context, PlaybackService::class.java).putExtra(EXTRA, json)
       try {
-        if (playing && Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
+        // (already running: a plain start is always allowed, and reaches onStartCommand the same)
+        if (!running && Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
       } catch (e: Exception) { /* not allowed from the background just now: the next report tries again */ }
     }
 
@@ -71,7 +78,9 @@ class PlaybackService : Service() {
   private var artUrl = ""
   private var art: Bitmap? = null
   private var last: JSONObject? = null
-  private var foreground = false
+  // A session left paused this long is ended (notification and all).
+  private val idleStop = Runnable { onAction?.invoke("pause", 0); stopSelf() }
+  private val idleAfterMs = 30 * 60 * 1000L
 
   // Headphones pulled out, Bluetooth gone: don't carry on through the speaker.
   private val noisy = object : BroadcastReceiver() {
@@ -92,7 +101,8 @@ class PlaybackService : Service() {
     session.setCallback(object : MediaSessionCompat.Callback() {
       override fun onPlay() { onAction?.invoke("play", 0) }
       override fun onPause() { onAction?.invoke("pause", 0) }
-      override fun onStop() { onAction?.invoke("pause", 0) }
+      // Stop (and the notification being swiped away) ends the session.
+      override fun onStop() { onAction?.invoke("pause", 0); stopSelf() }
       override fun onSkipToNext() { onAction?.invoke("next", 0) }
       override fun onSkipToPrevious() { onAction?.invoke("previous", 0) }
       override fun onSeekTo(pos: Long) { onAction?.invoke("seek", pos) }
@@ -113,6 +123,9 @@ class PlaybackService : Service() {
     MediaButtonReceiver.handleIntent(session, intent) // a headset or notification button
     val json = intent?.getStringExtra(EXTRA)
     if (json != null) { try { last = JSONObject(json) } catch (e: Exception) {} }
+    // Every start is answered by going to the foreground at once: a service
+    // started as a foreground one (by a media button, say) that doesn't is
+    // killed by the system a few seconds later, and the app with it.
     show()
     return START_NOT_STICKY
   }
@@ -144,26 +157,22 @@ class PlaybackService : Service() {
         s.optLong("position", 0), if (isPlaying) 1f else 0f, SystemClock.elapsedRealtime())
       .build())
 
-    val n = notification(s.optString("title"), s.optString("artist"), isPlaying)
+    startInForeground(notification(s.optString("title"), s.optString("artist"), isPlaying))
+    main.removeCallbacks(idleStop)
     if (isPlaying) {
-      startInForeground(n)
       wake?.acquire(4 * 60 * 60 * 1000L)
       wifi?.acquire()
     } else {
-      // Paused: the notification stays (and can be swiped away), the locks go.
-      getSystemService(NotificationManager::class.java).notify(1, n)
-      if (foreground) {
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH) else @Suppress("DEPRECATION") stopForeground(false)
-        foreground = false
-      }
+      // Paused: still in the foreground (see the top of this file), but the
+      // locks go, and the session ends if it is left this way.
       release()
+      main.postDelayed(idleStop, idleAfterMs)
     }
   }
 
   private fun startInForeground(n: Notification) {
     try {
       if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(1, n)
-      foreground = true
     } catch (e: Exception) {
       getSystemService(NotificationManager::class.java).notify(1, n)
     }
@@ -218,6 +227,7 @@ class PlaybackService : Service() {
   override fun onDestroy() {
     running = false
     playing = false
+    main.removeCallbacks(idleStop)
     try { unregisterReceiver(noisy) } catch (e: Exception) {}
     release()
     session.isActive = false
