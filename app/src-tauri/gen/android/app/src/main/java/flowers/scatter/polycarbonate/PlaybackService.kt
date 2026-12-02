@@ -37,11 +37,12 @@ import kotlin.concurrent.thread
 // background, and wake and Wi-Fi locks so a stream keeps arriving with the
 // screen off.
 //
-// The service stays in the foreground while paused as well. Otherwise Android
-// freezes the app a few seconds after a pause in the background, and a Play
-// from the notification then reaches a frozen page (and the app is not allowed
-// to return to the foreground on its own from there). A pause left for half an
-// hour ends the session instead.
+// After a pause the service stays in the foreground for ten minutes: the
+// figure Android's own media library uses and the system itself enforces for
+// a paused media session. Within that time Play resumes at once. After it the
+// service steps down (the notification and session stay), and Play from the
+// notification, the system's player or a headset brings it back up: those
+// presses carry a short allowance to start a foreground service.
 class PlaybackService : Service() {
   companion object {
     /** Music is meant to be sounding (the page said so). */
@@ -78,9 +79,14 @@ class PlaybackService : Service() {
   private var artUrl = ""
   private var art: Bitmap? = null
   private var last: JSONObject? = null
-  // A session left paused this long is ended (notification and all).
-  private val idleStop = Runnable { onAction?.invoke("pause", 0); stopSelf() }
-  private val idleAfterMs = 30 * 60 * 1000L
+  // Paused this long, the service leaves the foreground (and can be reclaimed
+  // by the system); the notification stays, and can be swiped away.
+  private val stepDown = Runnable {
+    if (!playing) {
+      if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH) else @Suppress("DEPRECATION") stopForeground(false)
+    }
+  }
+  private val foregroundAfterPauseMs = 10 * 60 * 1000L
 
   // Headphones pulled out, Bluetooth gone: don't carry on through the speaker.
   private val noisy = object : BroadcastReceiver() {
@@ -99,7 +105,12 @@ class PlaybackService : Service() {
     }
     session = MediaSessionCompat(this, "Polycarbonate")
     session.setCallback(object : MediaSessionCompat.Callback() {
-      override fun onPlay() { onAction?.invoke("play", 0) }
+      // Play may arrive after the service has stepped down: go back to the
+      // foreground here, while the press's allowance to do so still holds.
+      override fun onPlay() {
+        last?.let { startInForeground(notification(it.optString("title"), it.optString("artist"), true)) }
+        onAction?.invoke("play", 0)
+      }
       override fun onPause() { onAction?.invoke("pause", 0) }
       // Stop (and the notification being swiped away) ends the session.
       override fun onStop() { onAction?.invoke("pause", 0); stopSelf() }
@@ -158,15 +169,14 @@ class PlaybackService : Service() {
       .build())
 
     startInForeground(notification(s.optString("title"), s.optString("artist"), isPlaying))
-    main.removeCallbacks(idleStop)
+    main.removeCallbacks(stepDown)
     if (isPlaying) {
       wake?.acquire(4 * 60 * 60 * 1000L)
       wifi?.acquire()
     } else {
-      // Paused: still in the foreground (see the top of this file), but the
-      // locks go, and the session ends if it is left this way.
+      // Paused: the locks go at once; the foreground state a while later (see the top of this file).
       release()
-      main.postDelayed(idleStop, idleAfterMs)
+      main.postDelayed(stepDown, foregroundAfterPauseMs)
     }
   }
 
@@ -227,7 +237,7 @@ class PlaybackService : Service() {
   override fun onDestroy() {
     running = false
     playing = false
-    main.removeCallbacks(idleStop)
+    main.removeCallbacks(stepDown)
     try { unregisterReceiver(noisy) } catch (e: Exception) {}
     release()
     session.isActive = false

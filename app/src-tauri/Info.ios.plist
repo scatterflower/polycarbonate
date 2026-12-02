@@ -13,6 +13,9 @@
     <key>NSAllowsArbitraryLoads</key>
     <true/>
   </dict>
+  <!-- the only encryption used is the system's own TLS -->
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Polycarbonate connects to your music server on the local network.</string>
 </dict>

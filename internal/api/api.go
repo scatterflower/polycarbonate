@@ -113,6 +113,7 @@ func New(st *store.Store, sc *scan.Scanner, jl *journal.Journal, webDir, initial
 	s.route("POST /api/logout", s.logout)
 	s.route("POST /api/password", s.changePassword)
 	s.route("GET /api/me", s.me)
+	s.route("DELETE /api/me", s.deleteMe)
 	s.route("POST /api/shares", s.createShare)
 	s.route("POST /api/shares/revoke", s.revokeShares)
 	s.route("GET /api/share/{token}", s.shareInfo)
@@ -145,6 +146,11 @@ func New(st *store.Store, sc *scan.Scanner, jl *journal.Journal, webDir, initial
 	// them heuristically and keep stale JS across deploys. Force revalidation.
 	s.mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
+		// The privacy page has a plain address of its own, for store listings.
+		if r.URL.Path == "/privacy" {
+			r = r.Clone(r.Context())
+			r.URL.Path = "/privacy.html"
+		}
 		fs.ServeHTTP(w, r)
 	}))
 	return s

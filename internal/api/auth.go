@@ -650,6 +650,48 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
+// deleteMe: DELETE /api/me with {"password": "..."} removes the caller's own
+// account and everything kept for it (sessions, API tokens, playlists, saved
+// library, settings, Last.fm link). Albums it added stay in the library,
+// without an owner. Not for a shared, blank-password account (an admin
+// removes those), not for the last admin, and not through an API token.
+func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
+	me := caller(r)
+	if me.viaToken {
+		httpErr(w, http.StatusForbidden, fmt.Errorf("an account is deleted by its owner, signed in"))
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpErr(w, 400, fmt.Errorf("bad request"))
+		return
+	}
+	_, hash, role, err := s.st.UserRecord(me.name)
+	if err != nil {
+		httpErr(w, 404, fmt.Errorf("no such account"))
+		return
+	}
+	if sharedAccount(hash) {
+		httpErr(w, http.StatusForbidden, fmt.Errorf("this is a shared account; only an admin can remove it"))
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
+		httpErr(w, 401, fmt.Errorf("that password is incorrect"))
+		return
+	}
+	if role == RoleAdmin && s.st.CountRole(RoleAdmin) <= 1 {
+		httpErr(w, 409, fmt.Errorf("this is the only admin account: make someone else an admin first"))
+		return
+	}
+	if err := s.st.DeleteUser(me.id); err != nil {
+		httpErr(w, 500, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
 func newToken() (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-<rect width="1024" height="1024" fill="#1d1e22"/>
-<g transform="rotate(-30 512 512)" fill="none" stroke="#7aa2f7" stroke-linejoin="miter" stroke-linecap="butt">
-<g stroke-width="34"><polygon points="396.0,512.0 323.0,638.4 177.0,638.4 104.0,512.0 177.0,385.6 323.0,385.6"/><polygon points="920.0,512.0 847.0,638.4 701.0,638.4 628.0,512.0 701.0,385.6 847.0,385.6"/><line x1="396" y1="512" x2="628" y2="512"/><line x1="512" y1="388" x2="512" y2="636"/><line x1="104" y1="512" x2="14" y2="512"/><line x1="920" y1="512" x2="1010" y2="512"/></g>
-<g stroke-width="22"><line x1="340.5" y1="512.0" x2="295.3" y2="590.4"/><line x1="204.7" y1="590.4" x2="159.5" y2="512.0"/><line x1="204.7" y1="433.6" x2="295.3" y2="433.6"/><line x1="864.5" y1="512.0" x2="819.3" y2="590.4"/><line x1="728.7" y1="590.4" x2="683.5" y2="512.0"/><line x1="728.7" y1="433.6" x2="819.3" y2="433.6"/></g>
+<clipPath id="sq"><rect width="1024" height="1024"/></clipPath>
+<g clip-path="url(#sq)">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3038"/><stop offset="1" stop-color="#16171b"/></linearGradient>
+<linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="100" y1="300" x2="924" y2="724"><stop offset="0" stop-color="#9dbcff"/><stop offset="1" stop-color="#6690ee"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<g transform="translate(512 512) scale(0.74) translate(-512 -512) rotate(-30 512 512)" fill="none" stroke="url(#ink)" stroke-linejoin="round" stroke-linecap="round">
+<g stroke-width="38"><polygon points="396.0,512.0 323.0,638.4 177.0,638.4 104.0,512.0 177.0,385.6 323.0,385.6"/><polygon points="920.0,512.0 847.0,638.4 701.0,638.4 628.0,512.0 701.0,385.6 847.0,385.6"/><line x1="396" y1="512" x2="628" y2="512"/><line x1="512" y1="388" x2="512" y2="636"/><line x1="104" y1="512" x2="-300" y2="512"/><line x1="920" y1="512" x2="1324" y2="512"/></g>
+<g stroke-width="24"><line x1="340.5" y1="512.0" x2="295.3" y2="590.4"/><line x1="204.7" y1="590.4" x2="159.5" y2="512.0"/><line x1="204.7" y1="433.6" x2="295.3" y2="433.6"/><line x1="864.5" y1="512.0" x2="819.3" y2="590.4"/><line x1="728.7" y1="590.4" x2="683.5" y2="512.0"/><line x1="728.7" y1="433.6" x2="819.3" y2="433.6"/></g>
+</g>
 </g></svg>

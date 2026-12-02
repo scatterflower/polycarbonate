@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polycarbonate: privacy</title>
+<style>
+  body { margin: 0; background: #232428; color: #e3e5e8; font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 22px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 34px 0 8px; }
+  p, li { color: #c9ccd1; }
+  .dim { color: #9a9da3; font-size: 13px; }
+  a { color: #7aa2f7; }
+  ul { padding-left: 20px; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+</style>
+</head>
+<body>
+<main id="privacy">
+<h1>Privacy</h1>
+<p class="dim">Polycarbonate apps and web player. Last changed 1 December 2026.</p>
+
+<p>Polycarbonate is a player for a music library that you, or someone you know, host on your own
+server. There is no Polycarbonate service: the people who make the app do not run the server you
+connect to, never receive what you send it, and collect nothing from the app.</p>
+
+<h2>What the app's makers collect</h2>
+<p>Nothing. The app has no analytics, no advertising, no crash reporting and no tracking, and it
+does not contact any server of ours.</p>
+
+<h2>What stays on your device</h2>
+<ul>
+<li>The address of the server you signed in to, your username, and a sign-in token for it (not
+your password).</li>
+<li>Your settings for this device, the play queue, and where you were in the current track.</li>
+</ul>
+<p>Signing out removes the token. Removing the app removes everything.</p>
+
+<h2>What goes to the server you chose</h2>
+<p>Everything you do in the app is a request to that server, and only that server: your username and
+password when you sign in, what you browse and play, your playlists and saved albums, files you
+upload, and edits you make. Whoever runs that server can see and keep this, as with any service
+you sign in to. If the server's address begins with <code>http://</code> and not
+<code>https://</code>, this travels unencrypted; the app warns you before signing in to such a server.</p>
+
+<h2>Other services</h2>
+<p>These are contacted only when a feature that needs them is used, and mostly by the server, not by
+your device:</p>
+<ul>
+<li><b>Last.fm</b>, if you link your Last.fm account in Settings: the server sends it the tracks you
+play. You can unlink it in Settings at any time.</li>
+<li><b>MusicBrainz</b>, <b>Discogs</b> and the <b>Cover Art Archive</b>: the server looks up album
+details and cover art by album name or disc layout.</li>
+<li><b>LRCLIB</b>: the server looks up lyrics by artist and title.</li>
+<li><b>AccurateRip</b> and the <b>Cover Art Archive</b>, in the desktop app when you rip a CD: the
+app itself sends the disc's track layout to check the rip, and fetches the cover.</li>
+</ul>
+<p>Links to those sites open in your browser, where their own policies apply.</p>
+
+<h2>Your account and deleting it</h2>
+<p>Accounts exist only on the server you use; its administrator creates them. You can delete your
+own account, with its playlists, saved library, tokens and Last.fm link, in Settings, Account,
+Delete account. The server's administrator can also remove any account, and removing the server's
+data removes everything.</p>
+
+<h2>Children</h2>
+<p>The app is not directed at children and collects no information from anyone.</p>
+
+<h2>Changes and contact</h2>
+<p>Changes to this page are published here with a new date. Questions:
+<a href="https://github.com/scatterflower/polycarbonate/issues">github.com/scatterflower/polycarbonate</a>.</p>
+</main>
+</body>
+</html>

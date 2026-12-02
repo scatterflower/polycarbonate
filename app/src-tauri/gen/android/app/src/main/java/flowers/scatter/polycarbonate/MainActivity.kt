@@ -4,12 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import org.json.JSONObject
 import android.os.Build
 import android.os.Bundle
-import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.graphics.Color
 import android.view.ViewGroup
@@ -18,15 +17,31 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 // The app is the web UI in a web view. What Android needs beyond that is here
-// and in PlaybackService: the page reports what is playing (through the
+// and in PlaybackService: the page reports what is playing (by posting to the
 // `PolycarbonateAndroid` object it is given), the service shows it to the
 // system and keeps the app alive in the background, and the system's buttons
 // come back to the page as `polycarbonateMedia(action)` calls.
 class MainActivity : TauriActivity() {
   private var web: WebView? = null
   private var inBackground = false
+  private var askedNotifications = false
+
+  // Some phones stop background apps to save battery, music or not. Once, the
+  // first time something plays on a phone that restricts this app, the page is
+  // told so it can offer the way to the system's battery settings.
+  private fun hintAboutBattery() {
+    val prefs = getSharedPreferences("polycarbonate", Context.MODE_PRIVATE)
+    if (prefs.getBoolean("batteryHint", false)) return
+    prefs.edit().putBoolean("batteryHint", true).apply()
+    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+    if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+      web?.evaluateJavascript("window.polycarbonateHint && window.polycarbonateHint('battery')", null)
+    }
+  }
 
   // Back is the page's to decide (below), not the web view's history alone.
   override val handleBackNavigation: Boolean = false
@@ -54,10 +69,6 @@ class MainActivity : TauriActivity() {
         }
       }
     })
-    // The playback notification is a notification: ask to show it (Android 13 on).
-    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-    }
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -65,7 +76,15 @@ class MainActivity : TauriActivity() {
     // Play must work when asked for by a notification or headset button, with
     // no finger on the page.
     webView.settings.mediaPlaybackRequiresUserGesture = false
-    webView.addJavascriptInterface(Bridge(), "PolycarbonateAndroid")
+    // The page's line to the app: `PolycarbonateAndroid.postMessage(json)`.
+    // It exists only for the app's own bundled pages (and the view is not
+    // allowed to navigate anywhere else: see own_pages_only in lib.rs).
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+      WebViewCompat.addWebMessageListener(webView, "PolycarbonateAndroid", setOf("http://tauri.localhost", "https://tauri.localhost")) { _, message, _, isMainFrame, _ ->
+        val json = message.data
+        if (isMainFrame && json != null) report(json)
+      }
+    }
     // The page is kept clear of the system bars and the keyboard here, by
     // insetting the view: a web view reports only some of these to the page
     // (and not consistently), so the page is given a plain rectangle instead.
@@ -88,7 +107,7 @@ class MainActivity : TauriActivity() {
   // Leaving the screen pauses a web view, audio and all. While music is
   // meant to be playing, it is set going again at once; and if playback is
   // started later from the notification or a headset, it is woken then (above
-  // and in Bridge.update).
+  // and in report).
   override fun onPause() {
     super.onPause()
     inBackground = true
@@ -106,26 +125,28 @@ class MainActivity : TauriActivity() {
     super.onDestroy()
   }
 
-  inner class Bridge {
-    /** {title, artist, album, art, status: playing|paused|none, position, duration} (times in ms) */
-    @JavascriptInterface
-    fun update(json: String) {
-      PlaybackService.update(applicationContext, json)
-      if (PlaybackService.playing) runOnUiThread { if (inBackground) web?.onResume() else askToRunUnrestricted() }
+  /**
+   * What the page posts: what is playing, as {title, artist, album, art,
+   * status: playing|paused|none, position, duration} (times in ms); or a
+   * request, {cmd: "batterySettings"}.
+   */
+  private fun report(json: String) {
+    if (json.contains("\"cmd\"")) {
+      val cmd = try { JSONObject(json).optString("cmd") } catch (e: Exception) { "" }
+      // The system's own list of apps and their battery setting: the listener
+      // changes it there (the app does not ask for an exemption itself).
+      if (cmd == "batterySettings") try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) {}
+      return
     }
-  }
-
-  // Many phones stop a background app to save battery whatever it is doing,
-  // music included. The first time something plays, Android's own dialog asks
-  // whether this app may be left running. Asked once; the answer is the listener's.
-  private fun askToRunUnrestricted() {
-    val prefs = getSharedPreferences("polycarbonate", Context.MODE_PRIVATE)
-    if (prefs.getBoolean("askedBattery", false)) return
-    prefs.edit().putBoolean("askedBattery", true).apply()
-    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-    if (pm.isIgnoringBatteryOptimizations(packageName)) return
-    try {
-      startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-    } catch (e: Exception) { /* a phone without that screen */ }
+    PlaybackService.update(applicationContext, json)
+    if (!PlaybackService.playing) return
+    hintAboutBattery()
+    if (inBackground) { web?.onResume(); return }
+    // The player notification is asked for when there is first something to
+    // show in it (Android 13 on), not at launch.
+    if (!askedNotifications && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+      askedNotifications = true
+      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
   }
 }

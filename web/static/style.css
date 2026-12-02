@@ -2775,3 +2775,17 @@ html:has(#settingsView:not([hidden])) { overflow: hidden; }
 #cdFind .artSearch { margin-bottom: 0; }
 #cdFind select { flex: none; }
 #cdFindList { display: flex; flex-direction: column; max-height: 30vh; overflow-y: auto; margin-top: 8px; }
+
+/* sign-in: the privacy link, and the warning for a server without https */
+#siActions .siLink { margin-right: auto; background: none; border: none; padding: 0; color: var(--text-dim); font-size: 12px; cursor: pointer; }
+#siActions .siLink:hover, #siActions .siLink:focus-visible { color: var(--text); }
+#siErr.siWarn { color: #e0af68; }
+/* destructive actions with a label */
+button.act.danger { color: #f7768e; border-color: rgba(247, 118, 142, .45); }
+button.act.danger:hover { background: rgba(247, 118, 142, .12); }
+.delWhat { margin: 0 0 14px; max-width: 460px; color: var(--text-dim); font-size: 13px; line-height: 1.5; }
+.privacyBody { max-width: 640px; font-size: 13px; line-height: 1.55; }
+.privacyBody h2 { font-size: 14px; margin: 18px 0 6px; }
+.privacyBody p, .privacyBody li { color: var(--text-dim); margin: 0 0 8px; }
+.privacyBody ul { padding-left: 18px; margin: 0 0 8px; }
+.privacyBody a { color: var(--accent); }

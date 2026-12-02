@@ -7,6 +7,7 @@
 #   make windows    the Windows installer (cross-compiled here)       Polycarbonate-<v>-windows-x64-setup.exe
 #   make ios        the iOS app                                       Polycarbonate-<v>-ios.ipa
 #   make android    the Android app                                   Polycarbonate-<v>-android.apk
+#   make store      what the stores take: an App Store .ipa and a Play app bundle (.aab)
 #   make test       server tests, ripper tests, a syntax check of the web UI
 #   make doctor     says which build tools are missing, and how to get them
 #   make bump V=0.2.0   set the version everywhere it is written
@@ -40,10 +41,10 @@ endif
 # unloadable ("can't find crate for windows_implement").
 LLVM_DIRS := /opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:/usr/local/opt/llvm/bin:/usr/local/opt/lld/bin
 
-.PHONY: help release all server web mac windows ios android checksums test doctor bump clean
+.PHONY: help release all server web mac windows ios android store ios-store android-bundle checksums test doctor bump clean
 
 help:
-	@sed -n '2,15p' Makefile | sed 's/^# \{0,1\}//'
+	@sed -n '2,16p' Makefile | sed 's/^# \{0,1\}//'
 	@echo; echo "version: $(VERSION)"
 
 release: server web mac windows ios android checksums
@@ -86,6 +87,19 @@ ios: | $(DIST)
 android: | $(DIST)
 	cd $(APP) && cargo tauri android build --apk --target aarch64 armv7 $(TAURI_ARGS)
 	cp "$$(ls -t $(APP)/gen/android/app/build/outputs/apk/universal/*/*.apk | head -1)" $(DIST)/Polycarbonate-$(VERSION)-android.apk
+
+# For the stores. The .ipa is exported for App Store Connect (it needs the
+# team's distribution certificate); the bundle is what Google Play takes in
+# place of an APK, signed with the upload key in keystore.properties.
+store: ios-store android-bundle
+
+ios-store: | $(DIST)
+	cd $(APP) && cargo tauri ios build --export-method app-store-connect $(TAURI_ARGS)
+	cp "$$(ls -t $(APP)/gen/apple/build/arm64/*.ipa | head -1)" $(DIST)/Polycarbonate-$(VERSION)-ios-appstore.ipa
+
+android-bundle: | $(DIST)
+	cd $(APP) && cargo tauri android build --aab --target aarch64 armv7 $(TAURI_ARGS)
+	cp "$$(ls -t $(APP)/gen/android/app/build/outputs/bundle/universalRelease/*.aab | head -1)" $(DIST)/Polycarbonate-$(VERSION)-android.aab
 
 checksums: | $(DIST)
 	cd $(DIST) && rm -f SHA256SUMS && shasum -a 256 * > SHA256SUMS

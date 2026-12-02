@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"polycarbonate/internal/meta"
 )
 
@@ -62,5 +64,38 @@ func TestSeededAdmin(t *testing.T) {
 	s.ensureDefaultUser("")
 	if _, _, _, err := s.st.UserRecord(defaultUser); err == nil {
 		t.Errorf("an install whose admin has another name grew a second admin")
+	}
+}
+
+// Anyone can delete their own account with their password; the last admin, a
+// shared account and an API token cannot.
+func TestDeleteOwnAccount(t *testing.T) {
+	s, _, session, _, _, _ := splitFixture(t)
+	hash, _ := bcrypt.GenerateFromPassword([]byte("hunter22"), bcrypt.MinCost)
+	if err := s.st.CreateUser("leaver", string(hash), RolePlayback, 1); err != nil {
+		t.Fatal(err)
+	}
+	uid, _, _, _ := s.st.UserRecord("leaver")
+	if err := s.st.CreateSession("leaver-session", uid, 1, 1<<40); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := do(s, "DELETE", "/api/me", "leaver-session", map[string]any{"password": "wrong"}); code != 401 {
+		t.Errorf("wrong password: HTTP %d", code)
+	}
+	if _, _, _, err := s.st.UserRecord("leaver"); err != nil {
+		t.Fatalf("a wrong password deleted the account")
+	}
+	if code, body := do(s, "DELETE", "/api/me", "leaver-session", map[string]any{"password": "hunter22"}); code != 200 {
+		t.Fatalf("deleting one's own account: HTTP %d %s", code, body)
+	}
+	if _, _, _, err := s.st.UserRecord("leaver"); err == nil {
+		t.Errorf("the account is still there")
+	}
+	if code, _ := do(s, "GET", "/api/me", "leaver-session", nil); code != 401 {
+		t.Errorf("the deleted account's session still works: HTTP %d", code)
+	}
+	// The only admin stays (whatever password is given, it is refused before or at this rule).
+	if code, _ := do(s, "DELETE", "/api/me", session, map[string]any{"password": "x"}); code == 200 {
+		t.Errorf("the only admin deleted itself")
 	}
 }

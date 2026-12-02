@@ -96,24 +96,38 @@ mod cmds {
     }
 }
 
-/// Opens a web address in the system's browser (links in the UI that would
-/// open a new window: a web view has no windows of its own to open).
+fn is_web_address(url: &str) -> bool {
+    (url.starts_with("https://") || url.starts_with("http://")) && url.len() < 4096 && !url.chars().any(|c| c.is_control() || c == '"')
+}
+
+/// Opens a web address in the system's browser. Links in the UI that would
+/// open a new window come here: a web view has no windows of its own to open,
+/// and the app's own view must never be taken over by another site.
 #[tauri::command]
-fn open_external(url: String) -> Result<(), String> {
-    let ok =
-        (url.starts_with("https://") || url.starts_with("http://")) && url.len() < 4096 && !url.chars().any(|c| c.is_control() || c == '"');
-    if !ok {
+fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !is_web_address(&url) {
         return Err("not a web address".into());
     }
-    #[cfg(target_os = "windows")]
-    let cmd = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
-    #[cfg(target_os = "macos")]
-    let cmd = std::process::Command::new("/usr/bin/open").arg(&url).spawn();
-    #[cfg(target_os = "linux")]
-    let cmd = std::process::Command::new("xdg-open").arg(&url).spawn();
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
-    let cmd: std::io::Result<()> = Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "no browser to hand it to"));
-    cmd.map(|_| ()).map_err(|e| e.to_string())
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// The app's view shows the app's own bundled pages and nothing else. A
+/// navigation anywhere else (a link the page did not intercept) is refused,
+/// and handed to the system's browser if it is a web address.
+fn own_pages_only<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("own-pages-only")
+        .on_navigation(|webview, url| {
+            let own = matches!(url.scheme(), "tauri" | "about" | "blob" | "data")
+                || matches!(url.host_str(), Some("tauri.localhost") | Some("localhost") | Some("127.0.0.1"));
+            if !own && is_web_address(url.as_str()) {
+                use tauri::Manager;
+                use tauri_plugin_opener::OpenerExt;
+                let _ = webview.app_handle().opener().open_url(url.as_str(), None::<&str>);
+            }
+            own
+        })
+        .build()
 }
 
 /// Windows: what the system's media controls should show. Inert elsewhere
@@ -155,7 +169,7 @@ fn debug_log(_app: tauri::AppHandle, _msg: String) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init()).plugin(own_pages_only());
 
     let builder = builder.on_page_load(|webview, payload| {
         use tauri::webview::PageLoadEvent;

@@ -111,6 +111,7 @@ var apiDocs = map[string]string{
 	"POST /api/users":          "Create an account.",
 	"PUT /api/users/{name}":    "Change an account's access level or password.",
 	"DELETE /api/users/{name}": "Delete an account.",
+	"DELETE /api/me":           "Delete the signed-in account and everything kept for it. Body: {password}. Albums it added stay in the library. Not for shared accounts, the last admin, or API tokens.",
 	"GET /api/tokens":          "API tokens (never the tokens themselves): the caller's own, or every account's for an admin.",
 	"POST /api/tokens":         "Mint an API token. Body: {name, role: playback|library|admin (no higher than the account's), username (admins only; default: the caller), expiresDays (0 = never)}. The reply shows the token once. Not for shared, blank-password accounts, except by an admin.",
 	"DELETE /api/tokens/{id}":  "Revoke an API token (one's own; any, for an admin).",

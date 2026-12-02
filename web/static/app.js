@@ -1754,6 +1754,7 @@ addEventListener("pagehide", savePosition);
 //   as it can't see what direct output is playing;
 // - Android (PlaybackService.kt): a web view gets no media notification and is
 //   stopped in the background unless a playback service is running for it.
+//   (The page posts to an object the app gives its own pages only.)
 // Both take the same report, and send button presses back as actions.
 const WIN_APP = IS_APP && /Windows/.test(navigator.userAgent);
 const ANDROID_APP = !!window.PolycarbonateAndroid;
@@ -1773,7 +1774,7 @@ function setNativeMedia(force) {
   nativeMediaAt = Date.now();
   if (WIN_APP) { if (window.__TAURI__) window.__TAURI__.core.invoke("media_update", m).catch(() => {}); return; }
   const d = curTrackDur();
-  try { window.PolycarbonateAndroid.update(JSON.stringify({ ...m, position: Math.round(Math.max(0, T.pos || 0) * 1000), duration: Math.round((d || 0) * 1000) })); } catch {}
+  try { window.PolycarbonateAndroid.postMessage(JSON.stringify({ ...m, position: Math.round(Math.max(0, T.pos || 0) * 1000), duration: Math.round((d || 0) * 1000) })); } catch {}
 }
 // What the system's buttons ask for (Android calls this directly; Windows sends an event).
 window.polycarbonateMedia = (action, value) => {
@@ -1782,6 +1783,13 @@ window.polycarbonateMedia = (action, value) => {
   else if (action === "next") nextTrack();
   else if (action === "previous") $("#prev").onclick();
   else if (action === "seek" && cur()) { seekTo(Number(value) / 1000); setTimeout(() => setNativeMedia(true), 300); }
+};
+// Android, once: this phone restricts background apps, which can stop music
+// with the screen off. Offer the way to the setting; the choice is the listener's.
+window.polycarbonateHint = what => {
+  if (what !== "battery" || !ANDROID_APP) return;
+  setTimeout(() => showToast("If music stops when the screen is off, allow this app to run in the background.", false,
+    { label: "Battery settings", fn: () => { try { window.PolycarbonateAndroid.postMessage(JSON.stringify({ cmd: "batterySettings" })); } catch {} } }), 4000);
 };
 if (WIN_APP && window.__TAURI__) window.__TAURI__.event.listen("polycarbonate-media", ({ payload: action }) => window.polycarbonateMedia(action));
 
@@ -3941,7 +3949,12 @@ function settingsHTML(st) {
       ${canChangePw || admin ? `<h4 title="credentials for programs: an MCP client (an AI assistant) or a script">API tokens</h4>
       <div id="setTokens"></div>` : ""}
       <h4>Server <span class="mhSub">${esc(API_BASE || location.host)}</span></h4>
-      <div class="artSearch"><button id="setServer" class="act">Switch server</button></div>`)}
+      <div class="artSearch"><button id="setServer" class="act">Switch server</button></div>
+      <h4>Account</h4>
+      <div class="artSearch">
+        <button id="setPrivacy" class="act">Privacy</button>
+        ${canChangePw ? `<button id="setDelete" class="act danger">Delete account</button>` : ""}
+      </div>`)}
     ${admin ? pane("admin", `
       <h4 title="create one under discogs.com Settings, Developers">Discogs token
         <span class="mhSub">${st.discogsToken ? "configured ✓" : "not set"}</span></h4>
@@ -3973,6 +3986,8 @@ async function buildSettings(box) {
   if ($("#setPassword")) $("#setPassword").onclick = openChangePassword;
   if (!SHARE) paintLastfmSettings();
   $("#setServer").onclick = switchServer;
+  $("#setPrivacy").onclick = openPrivacy;
+  if ($("#setDelete")) $("#setDelete").onclick = openDeleteAccount;
   if ($("#setUsers")) renderUsers();
   if ($("#setTokens")) renderTokens();
   if ($("#setRevokeShares")) $("#setRevokeShares").onclick = async () => {
@@ -4999,6 +5014,46 @@ async function probeServer(raw) {
   throw new Error(last);
 }
 
+// The privacy page (privacy.html, which the server also serves on its own) in a dialog.
+async function openPrivacy() {
+  openModal(`<div class="mhead"><h3>Privacy</h3><button id="mClose">${icon("x")}</button></div><div class="mbody privacyBody">${skelRows(6)}</div>`);
+  $("#mClose").onclick = closeModal;
+  try {
+    const doc = new DOMParser().parseFromString(await (await _fetch("privacy.html")).text(), "text/html");
+    const main = doc.querySelector("#privacy");
+    main.querySelector("h1").remove();
+    if (modalBox.querySelector(".privacyBody")) modalBox.querySelector(".privacyBody").innerHTML = main.innerHTML;
+  } catch { if (modalBox.querySelector(".privacyBody")) modalBox.querySelector(".privacyBody").textContent = "The privacy page could not be loaded."; }
+}
+
+// Delete the signed-in account: what goes is shown first, and the password is asked for.
+function openDeleteAccount() {
+  openModal(`<div class="mhead"><h3>Delete account <span class="mhSub">${esc(authUser)}</span></h3><button id="mClose">${icon("x")}</button></div>
+    <form class="mbody" id="delForm">
+      <p class="delWhat">Your account on ${esc((API_BASE || location.host).replace(/^https?:\/\//, ""))} is removed, with its playlists, saved library, settings, API tokens and Last.fm link. Albums you added stay in the library. This can't be undone.</p>
+      <div class="artSearch"><input id="delPass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password"></div>
+      <div class="mfoot"><span id="mStatus" role="status"></span><button type="button" class="act" id="delCancel">Cancel</button><button class="act danger" id="delGo">Delete account</button></div>
+    </form>`);
+  $("#mClose").onclick = $("#delCancel").onclick = closeModal;
+  $("#delForm").onsubmit = async e => {
+    e.preventDefault();
+    $("#delGo").disabled = true;
+    const r = await fetch("/api/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("#delPass").value }) });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      $("#mStatus").textContent = d.error || "That didn't work.";
+      $("#delGo").disabled = false;
+      return;
+    }
+    // Gone: forget the session and return to the sign-in screen.
+    authDropping = true;
+    delete conn.auth[API_BASE];
+    saveConn();
+    location.reload();
+  };
+  setTimeout(() => $("#delPass") && $("#delPass").focus(), 30);
+}
+
 // Sign-in screen: server (this one, a saved one, or a new address) + account.
 function openSignin() {
   const sel = $("#siServer"), url = $("#siUrl"), user = $("#siUser"), pass = $("#siPass"), err = $("#siErr"), btn = $("#siSubmit");
@@ -5025,6 +5080,8 @@ function openSignin() {
   $("#signinView").hidden = false;
   setTimeout(() => (sel.value === "+" ? url : user.value ? pass : user).focus(), 30);
 
+  let httpWarned = "";
+  $("#siPrivacy").onclick = openPrivacy;
   $("#signinForm").onsubmit = async e => {
     e.preventDefault();
     err.hidden = true;
@@ -5033,6 +5090,21 @@ function openSignin() {
     let base;
     try { base = sel.value === "+" ? await probeServer(url.value) : sel.value; }
     catch (ex) { return fail(ex.message); }
+    // A server reached over plain http: the password and everything after it
+    // would travel unencrypted. Say so once per server, and go on only if
+    // Sign in is pressed again.
+    const origin = base || location.origin;
+    conn.httpOk = Array.isArray(conn.httpOk) ? conn.httpOk : [];
+    if (/^http:\/\//i.test(origin) && !conn.httpOk.includes(origin) && httpWarned !== origin) {
+      httpWarned = origin;
+      err.textContent = `${origin.replace(/^http:\/\//i, "")} is not using https, so your password and everything else you send it can be read on the way. Press Sign in again to go on anyway.`;
+      err.classList.add("siWarn");
+      err.hidden = false;
+      btn.disabled = false;
+      return;
+    }
+    err.classList.remove("siWarn");
+    if (httpWarned === origin) { conn.httpOk.push(origin); saveConn(); }
     const name = user.value.trim();
     const done = () => {
       if (base && !conn.servers.includes(base)) conn.servers.push(base);
@@ -6024,11 +6096,16 @@ $("#avVersions").addEventListener("click", e => {
   if (b && !b.classList.contains("on")) go(`album/${b.dataset.id}`, { replace: true });
 });
 
-// In the desktop app a link that would open a new window goes to the system's
-// browser instead: a web view has no window of its own to open it in.
-if (IS_APP && !TOUCH_FIRST && window.__TAURI__) document.addEventListener("click", e => {
-  const a = e.target.closest && e.target.closest('a[target="_blank"]');
-  if (!a || !/^https?:/i.test(a.href)) return;
-  e.preventDefault();
-  window.__TAURI__.core.invoke("open_external", { url: a.href }).catch(() => {});
-});
+// In the apps a link that would open a new window goes to the system's browser
+// instead: a web view has no window of its own to open it in, and the app's
+// view must not be replaced by another site.
+if (IS_APP && window.__TAURI__) {
+  const openOutside = url => { if (/^https?:/i.test(String(url))) window.__TAURI__.core.invoke("open_external", { url: String(url) }).catch(() => {}); };
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a || !/^https?:/i.test(a.getAttribute("href") || "")) return; // (the app's own routes are #fragments)
+    e.preventDefault();
+    openOutside(a.href);
+  });
+  window.open = url => { openOutside(url); return null; };
+}
