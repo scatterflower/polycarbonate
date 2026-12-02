@@ -78,6 +78,7 @@ def main():
             compose(path, size, share, radius, title, sub).save(os.path.join(out, name, f"{i}-{shot.split('-', 1)[1]}.png"), optimize=True)
         print(name, size)
     feature_graphic(src, out)
+    apple_creative(src, out)
 
 
 
@@ -109,6 +110,74 @@ def feature_graphic(src, out):
     os.makedirs(os.path.join(out, "android-feature"), exist_ok=True)
     im.convert("RGB").save(os.path.join(out, "android-feature", "feature-1024x500.png"), optimize=True)
     print("android-feature (1024, 500)")
+
+
+def _phone(im, shot, x, y, w, radius):
+    """Pastes a capture with rounded corners, a shadow and a hairline edge."""
+    shot = shot.resize((w, int(shot.height * w / shot.width)), Image.LANCZOS)
+    mask = Image.new("L", shot.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, shot.width - 1, shot.height - 1], radius=radius, fill=255)
+    shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([x - 10, y + 30, x + w + 10, y + shot.height + 10], radius=radius, fill=(0, 0, 0, 190))
+    im = Image.alpha_composite(im, shadow.filter(ImageFilter.GaussianBlur(w // 12)))
+    im.paste(shot, (x, y), mask)
+    ImageDraw.Draw(im).rounded_rectangle([x, y, x + w - 1, y + shot.height - 1], radius=radius, outline=(70, 72, 80), width=max(2, w // 160))
+    return im
+
+def _fit(text, bold, width, size):
+    """The largest font up to `size` at which the text is no wider than `width`."""
+    probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    while size > 20 and probe.textlength(text, font=font(size, bold)) > width: size -= 4
+    return font(size, bold)
+
+def _icon(size):
+    here = os.path.dirname(os.path.abspath(__file__))
+    icon = Image.open(os.path.join(here, "..", "web", "static", "icon-512.png")).convert("RGBA").resize((size, size), Image.LANCZOS)
+    mask = Image.new("L", icon.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, size - 1, size - 1], radius=int(size * 0.225), fill=255)
+    return icon, mask
+
+def apple_creative(src, out):
+    """The App Store's product page header (21:9) and search results image (3:2).
+    The store crops both differently on each device; only a box in the middle (the
+    'art safe area' in Apple's creative assets specification) is always in view, so
+    the name and line sit inside it and the captures around it may be cut off."""
+    shots = {n: Image.open(os.path.join(src, "iphone", n + ".png")).convert("RGB") for n in ("1-library", "2-album", "3-now", "4-queue", "5-playlists")}
+    tint = shots["3-now"].resize((8, 8)).getpixel((4, 3))
+    WHITE, GREY = (240, 241, 244), (170, 174, 182)
+
+    # Header: 3840x1646, safe area 1646x661 at (1097, 493).
+    W, H = 3840, 1646
+    im = background((W, H), tint).convert("RGBA")
+    for n, x, y in (("2-album", 70, 340), ("1-library", 560, 190), ("3-now", 2800, 190), ("4-queue", 3290, 340)):
+        im = _phone(im, shots[n], x, y, 480, 46)
+    icon, mask = _icon(230)
+    im.paste(icon, (1150, 575), mask)
+    d = ImageDraw.Draw(im)
+    f = _fit("Polycarbonate", True, 2700 - 1440, 200)
+    d.text((1440, 690), "Polycarbonate", font=f, fill=WHITE, anchor="lm")
+    f = _fit("Your music library, played from your own server", False, 2700 - 1150, 90)
+    d.text((1150, 960), "Your music library, played from your own server", font=f, fill=GREY, anchor="lm")
+    os.makedirs(os.path.join(out, "ios-header"), exist_ok=True)
+    im.convert("RGB").save(os.path.join(out, "ios-header", "header-3840x1646.png"), optimize=True)
+    print("ios-header", (W, H))
+
+    # Search results: 3840x2560, safe area 2168x1030 at (836, 765).
+    W, H = 3840, 2560
+    im = background((W, H), tint).convert("RGBA")
+    pw = 470  # (a capture this wide is 1021 tall: inside the safe area's 1030)
+    for n, x in (("5-playlists", 190), ("3-now", 2010), ("1-library", 2520), ("4-queue", 3180)):
+        im = _phone(im, shots[n], x, 770, pw, 44)
+    icon, mask = _icon(210)
+    im.paste(icon, (880, 850), mask)
+    d = ImageDraw.Draw(im)
+    f = _fit("Polycarbonate", True, 1900 - 880, 180)
+    d.text((880, 1230), "Polycarbonate", font=f, fill=WHITE, anchor="lm")
+    for i, line in enumerate(("Your music library,", "played from your own server")):
+        d.text((884, 1440 + i * 110), line, font=_fit("played from your own server", False, 1900 - 884, 84), fill=GREY, anchor="lm")
+    os.makedirs(os.path.join(out, "ios-search"), exist_ok=True)
+    im.convert("RGB").save(os.path.join(out, "ios-search", "search-3840x2560.png"), optimize=True)
+    print("ios-search", (W, H))
 
 
 if __name__ == "__main__":
