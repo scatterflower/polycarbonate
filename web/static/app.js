@@ -2142,6 +2142,7 @@ function recover() {
   T.attempt++;
   // "auto" quality plays it safe for a while. (Not for a stream that died while
   // paused: that says nothing about the connection.)
+  const poorBefore = netPoorUntil;
   if (!T.resuming) netPoorUntil = Date.now() + 10 * 60 * 1000;
   T.resuming = false;
   if (T.attempt > MAX_ATTEMPTS) {
@@ -2152,8 +2153,29 @@ function recover() {
   }
   setState("retrying");
   showToast(navigator.onLine === false ? "Offline. Waiting for a connection" : "Reconnecting", true);
+  // A queue saved a while ago can name a track the library has since lost
+  // (deleted, or brought in again under a new number). No retry will bring
+  // that back: say so and move on.
+  const e = cur();
+  if (T.attempt === 1) trackGone(e).then(gone => {
+    if (!gone || cur() !== e || !T.want) return;
+    clearTimeout(T.timer);
+    netPoorUntil = poorBefore; // (a missing track says nothing about the connection)
+    removeFromQueue(qIndex);
+    showToast(`\u201c${e.title || "That track"}\u201d is no longer in the library. Skipped.`);
+  });
   const delay = T.attempt === 1 ? 250 : Math.min(15000, 1000 * 2 ** (T.attempt - 2));
   T.timer = setTimeout(retryNow, delay);
+}
+// Does the server say this track does not exist? (One byte of the file itself:
+// no conversion is started for the question.)
+async function trackGone(e) {
+  if (!e || e.kind !== "lib" || SHARE) return false;
+  try {
+    const r = await fetch(`/api/stream/${e.tid}`, { headers: { Range: "bytes=0-0" } });
+    try { r.body && r.body.cancel(); } catch {}
+    return r.status === 404;
+  } catch { return false; }
 }
 // The listener (or waking up after a freeze) says: get it going again now.
 function kickPlayback() {
