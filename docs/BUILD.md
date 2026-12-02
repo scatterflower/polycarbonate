@@ -12,6 +12,7 @@
 | `make ios` | `Polycarbonate-<v>-ios.ipa` | Rust, tauri-cli, Xcode, an Apple development team |
 | `make android` | `Polycarbonate-<v>-android.apk` | Rust, tauri-cli, Android SDK and NDK, JDK 17 or 21 |
 | `make release` | all of the above and `SHA256SUMS` | all of the above |
+| `make store` | `Polycarbonate-<v>-ios-appstore.ipa`, `Polycarbonate-<v>-android.aab` | as `ios` and `android`, plus distribution signing (see [STORE.md](STORE.md)) |
 
 The version comes from `app/src-tauri/tauri.conf.json`; `make bump V=0.2.0` sets it everywhere.
 Extra arguments for an app build go in `TAURI_ARGS`, for example the separately-named
@@ -40,6 +41,8 @@ sdkmanager --sdk_root=$HOME/Library/Android/sdk "platform-tools" "platforms;andr
   libraries. The installer is per-user and unsigned.
 - **iOS** is signed for development (`--export-method debugging`), so it installs only on
   devices registered to the team named in `tauri.conf.json`.
+- **Android** native libraries are linked for 16 KB memory pages (`.cargo/config.toml`), which
+  Google Play requires.
 - **Android**: release builds are signed when `app/src-tauri/gen/android/keystore.properties`
   exists (it is not in the repository):
 

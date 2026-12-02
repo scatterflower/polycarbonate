@@ -90,16 +90,21 @@ direct output and no CD support on Android.
 - **Background playback and the system's controls** (`PlaybackService.kt`): a web view on its
   own is paused when its screen is left, gets no media notification, and is stopped in the
   background. So the page reports what is playing to a foreground media service
-  (`window.PolycarbonateAndroid.update(...)`, from `setNativeMedia` in `app.js`), which holds a
+  (`window.PolycarbonateAndroid.postMessage(...)`, from `setNativeMedia` in `app.js`; the object is
+  given to the app's own pages only), which holds a
   media session (notification and quick-settings player with cover and seek bar, lock screen,
   headset, Bluetooth and car buttons), a wake lock and a Wi-Fi lock while music plays. Buttons
   come back to the page as `polycarbonateMedia(action)`. Pulling out headphones pauses.
   `MainActivity` resumes the web view straight after Android pauses it while music is playing
   (and again whenever playback is started from the background), and lets Play work without a
-  touch (for those buttons). The service stays in the foreground while paused too: once it
-  leaves, Android freezes the app within seconds and will not let it come back on its own, so
-  a Play from the notification would reach a frozen page. A pause left for half an hour ends
-  the session. At first play the app asks, once, to be exempt from battery optimisation.
+  touch (for those buttons). After a pause the service stays in the foreground for ten minutes
+  (what Android's own media library does, and what the system enforces for a paused session),
+  then steps down but keeps its notification and session; Play from there brings it back up.
+  The app never asks for exemption from battery optimisation (Google Play forbids that for a
+  player): on a phone that restricts it, a one-time hint offers the way to the system's battery
+  settings.
+- **Links** to other sites open in the system browser, and the app's view refuses to navigate
+  anywhere but its own bundled pages (`own_pages_only` in `lib.rs`), on every platform.
 - **Back** closes what is on top (queue, menu, dialog), then goes back a page
   (`polycarbonateBack` in `app.js`); from a top-level tab the app steps aside and keeps playing.
 - **Layout**: the web view is inset from the status bar, navigation bar and keyboard natively

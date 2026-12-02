@@ -121,9 +121,15 @@ fn own_pages_only<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             let own = matches!(url.scheme(), "tauri" | "about" | "blob" | "data")
                 || matches!(url.host_str(), Some("tauri.localhost") | Some("localhost") | Some("127.0.0.1"));
             if !own && is_web_address(url.as_str()) {
+                // Handed over from another thread: this runs on the interface
+                // thread, and on Android opening a link from there waits on
+                // that same thread for ever.
                 use tauri::Manager;
-                use tauri_plugin_opener::OpenerExt;
-                let _ = webview.app_handle().opener().open_url(url.as_str(), None::<&str>);
+                let (app, url) = (webview.app_handle().clone(), url.to_string());
+                std::thread::spawn(move || {
+                    use tauri_plugin_opener::OpenerExt;
+                    let _ = app.opener().open_url(url, None::<&str>);
+                });
             }
             own
         })

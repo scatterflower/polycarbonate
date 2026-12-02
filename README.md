@@ -3,6 +3,8 @@
 A self-hosted music library and player. One server holds the library; you play it from a
 browser or from the apps for macOS, Windows, iOS and Android.
 
+![The phone app: library, Now Playing, playlists](docs/screenshots.png)
+
 ## What it does
 
 - **Library**: scans a folder of music (FLAC, MP3, Ogg, Opus, M4A, WAV, AIFF, DSD) into albums,
@@ -66,6 +68,7 @@ artifacts; pushing a `v*` tag attaches them to a release.
 ## Documentation
 
 - [docs/BUILD.md](docs/BUILD.md): toolchains, targets, signing, CI
+- [docs/STORE.md](docs/STORE.md): what the App Store and Google Play need at submission
 - [docs/DEPLOY.md](docs/DEPLOY.md): installing and updating a server
 - [docs/APP.md](docs/APP.md): how the apps work (audio engine, CD ripping, Android service)
 - [docs/TAGS.md](docs/TAGS.md): the tag schema
