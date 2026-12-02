@@ -30,6 +30,6 @@ jobs:
           cp site/* _site/
           cp web/static/privacy.html _site/privacy.html
           cp web/static/icon-192.png _site/icon.png
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
       - id: deploy
         uses: actions/deploy-pages@v4
