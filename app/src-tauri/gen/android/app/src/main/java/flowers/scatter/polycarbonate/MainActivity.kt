@@ -58,6 +58,10 @@ class MainActivity : TauriActivity() {
         web?.evaluateJavascript("window.polycarbonateMedia && window.polycarbonateMedia('$action', $value)", null)
       }
     }
+    // The phone's own player (PlayerService): its events go to the page, and
+    // next / previous pressed outside the app are the page's to act on.
+    PlayerService.onEvent = { json -> runOnUiThread { web?.evaluateJavascript("window.polycarbonateAudio && window.polycarbonateAudio($json)", null) } }
+    PlayerService.onAction = { action -> runOnUiThread { web?.evaluateJavascript("window.polycarbonateMedia && window.polycarbonateMedia('$action', 0)", null) } }
     // Back closes what is on top (the queue, a menu, a dialog), then goes back
     // a page; from the top level the app steps aside, and the music plays on.
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -111,7 +115,7 @@ class MainActivity : TauriActivity() {
   override fun onPause() {
     super.onPause()
     inBackground = true
-    if (PlaybackService.playing) web?.onResume()
+    if (PlaybackService.playing || PlayerService.playing) web?.onResume()
   }
 
   override fun onResume() {
@@ -122,13 +126,16 @@ class MainActivity : TauriActivity() {
   override fun onDestroy() {
     PlaybackService.onAction = null
     PlaybackService.stop(applicationContext)
+    PlayerService.onEvent = null
+    PlayerService.onAction = null
+    PlayerService.stop()
     super.onDestroy()
   }
 
   /**
    * What the page posts: what is playing, as {title, artist, album, art,
-   * status: playing|paused|none, position, duration} (times in ms); or a
-   * request, {cmd: "batterySettings"}.
+   * status: playing|paused|none, position, duration} (times in ms) when the
+   * page plays through the web view itself; or a request, {cmd: ...}.
    */
   private fun report(json: String) {
     if (json.contains("\"cmd\"")) {
@@ -136,10 +143,20 @@ class MainActivity : TauriActivity() {
       // The system's own list of apps and their battery setting: the listener
       // changes it there (the app does not ask for an exemption itself).
       if (cmd == "batterySettings") try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) {}
+      // A command for the phone's own player: {cmd: "audio", op, deck, ...}.
+      if (cmd == "audio") {
+        val m = try { JSONObject(json) } catch (e: Exception) { return }
+        PlayerService.command(applicationContext, m)
+        if (m.optString("op") == "play") startedPlaying()
+      }
       return
     }
     PlaybackService.update(applicationContext, json)
     if (!PlaybackService.playing) return
+    startedPlaying()
+  }
+
+  private fun startedPlaying() {
     hintAboutBattery()
     if (inBackground) { web?.onResume(); return }
     // The player notification is asked for when there is first something to

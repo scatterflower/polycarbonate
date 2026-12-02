@@ -10,6 +10,7 @@
 		02AA670473A4E9E2EFC689C6 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A5DBC183D64F5046BB7C8ED /* libapp.a */; };
 		0F3267AB9D2003C3B4292143 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FBFE87675AF56D29F768B170 /* MetalKit.framework */; };
 		23652385037A654B82A88B08 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F2F3BC3AEE5A7E1A8F417D30 /* PrivacyInfo.xcprivacy */; };
+		25E26650938E49DE3F218349 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F860E47FF12E431658A8730 /* Player.swift */; };
 		2DFDD5E55233B3F7FE6C709F /* assets in Resources */ = {isa = PBXBuildFile; fileRef = DC3D13D847145F0BC3E3B272 /* assets */; };
 		344A12F7B8BBD7DAA20340A4 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8F8D5DCBCAC0CCD7CA4D6EE4 /* QuartzCore.framework */; };
 		3CE01F48B20950142E2573D2 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7D61169ADFF00144157E3F56 /* WebKit.framework */; };
@@ -30,8 +31,10 @@
 		24A26CCE18F173E8F455F232 /* wasapi.rs */ = {isa = PBXFileReference; path = wasapi.rs; sourceTree = "<group>"; };
 		252EC0DB600C8953F747DB62 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		269B462A608518BB3DE56083 /* pcm.rs */ = {isa = PBXFileReference; path = pcm.rs; sourceTree = "<group>"; };
+		2F860E47FF12E431658A8730 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
 		399B4C335F3DE2A971246299 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		3CB4997CD82D0EC5EC5056F7 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		3FA4B8E60D51F2A99C62FBCA /* ios_player.rs */ = {isa = PBXFileReference; path = ios_player.rs; sourceTree = "<group>"; };
 		5C702BA87584EDF170251C7A /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		663EF33135FD39B3DDE9A028 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		69AE6837DCB01AB7F1E55216 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -85,6 +88,7 @@
 				9D8E1024CBDD4A9C68141568 /* cd.rs */,
 				920001929EBC839716B34B7F /* engine.rs */,
 				97B7188CAE4FCC398A2F43AE /* hal.rs */,
+				3FA4B8E60D51F2A99C62FBCA /* ios_player.rs */,
 				BA9EC621B7206851572487BD /* lib.rs */,
 				082C38546EC8E64D95CE8F32 /* main.rs */,
 				269B462A608518BB3DE56083 /* pcm.rs */,
@@ -134,6 +138,7 @@
 			isa = PBXGroup;
 			children = (
 				22090469B977C1E611FC4C83 /* main.mm */,
+				2F860E47FF12E431658A8730 /* Player.swift */,
 				FE30794F4AC8D6752BB86716 /* bindings */,
 			);
 			path = "polycarbonate-app";
@@ -177,18 +182,18 @@
 			path = bindings;
 			sourceTree = "<group>";
 		};
-		"TEMP_DB58D9BB-AC14-451E-BA24-DDEAD2C6552B" /* x86_64 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = x86_64;
-			sourceTree = "<group>";
-		};
-		"TEMP_F8D6A430-DA9A-4586-977B-0FEE77594641" /* arm64 */ = {
+		"TEMP_331F8304-100F-4011-852F-C703BDC442ED" /* arm64 */ = {
 			isa = PBXGroup;
 			children = (
 			);
 			path = arm64;
+			sourceTree = "<group>";
+		};
+		"TEMP_621B7B19-F401-447E-A9F5-8CA82B883797" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -290,6 +295,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				25E26650938E49DE3F218349 /* Player.swift in Sources */,
 				D0A810A4A3B94CF9B92DCFF8 /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -363,7 +369,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "polycarbonate-app_iOS/polycarbonate-app_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = M6TR86JB6A;
+				DEVELOPMENT_TEAM = "M6TR86JB6A";
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -378,7 +384,7 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = flowers.scatter.polycarbonate;
-				PRODUCT_NAME = Polycarbonate;
+				PRODUCT_NAME = "Polycarbonate";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;
@@ -395,7 +401,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "polycarbonate-app_iOS/polycarbonate-app_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = M6TR86JB6A;
+				DEVELOPMENT_TEAM = "M6TR86JB6A";
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -410,7 +416,7 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = flowers.scatter.polycarbonate;
-				PRODUCT_NAME = Polycarbonate;
+				PRODUCT_NAME = "Polycarbonate";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALID_ARCHS = arm64;

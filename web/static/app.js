@@ -1236,8 +1236,12 @@ function cssRGB(c) { return `rgb(${c.r},${c.g},${c.b})`; }
 // uses (src, play/pause, currentTime, loop, the media events), with two
 // interchangeable outputs behind it:
 //   browser: the wrapped <audio> element, as on the web.
-//   native:  the app's own engine, which owns an audio device exclusively and
-//            feeds it the decoded samples untouched (bit-perfect).
+//   native:  on a computer, the app's own engine, which owns an audio device
+//            exclusively and feeds it the decoded samples untouched
+//            (bit-perfect); on a phone, the system's player (Player.swift,
+//            PlayerService.kt), which is what gives the lock screen, the
+//            notification, headphones and the car their controls and keeps
+//            music going in the background without leaning on a web view.
 // Everything above this layer is unaware of which one is in use.
 const TAURI = window.__TAURI__ || null;
 const nativeOut = {
@@ -1247,8 +1251,25 @@ const nativeOut = {
   bits: 0,         // wire bit depth (0 = the device's widest)
   devices: [],     // [{uid, name, transport, rates, max_bits}]
   format: null,    // what the device is doing right now, from the engine
-  invoke(cmd, args) { return TAURI.core.invoke(cmd, args).catch(err => { console.error(cmd, err); }); },
+  mobile: false,   // native output is the phone's own player (not a device taken over)
+  av: false,       // ...and it is Apple's, which cannot play Ogg streams
+  invoke(cmd, args) {
+    // Android's player is reached through the activity, not through Tauri.
+    if (window.PolycarbonateAndroid) {
+      if (cmd.startsWith("audio_")) { try { window.PolycarbonateAndroid.postMessage(JSON.stringify({ cmd: "audio", op: cmd.slice(6), ...args })); } catch (err) { console.error(cmd, err); } }
+      return Promise.resolve();
+    }
+    return TAURI.core.invoke(cmd, args).catch(err => { console.error(cmd, err); });
+  },
 };
+// What the phone's player shows on the lock screen for the track at `url`.
+function deckMeta(url) {
+  const id = Number((/\/api\/stream\/(\d+)/.exec(url) || [])[1]);
+  const e = [cur(), ...Q].find(x => x && x.kind === "lib" && x.tid === id);
+  if (!e) return {};
+  const art = e.hasArt && e.releaseId ? new URL(artURL(e.releaseId, 600), location.href).href : "";
+  return { title: e.title || "", artist: e.artist || e.albumArtist || "", album: e.album || "", art, duration: (e.durationMs || 0) / 1000 };
+}
 const DECK_EVENTS = ["play", "pause", "playing", "waiting", "ended", "timeupdate", "progress", "seeked", "error", "loadedmetadata"];
 const NO_RANGES = { length: 0 };
 
@@ -1267,7 +1288,7 @@ class Deck extends EventTarget {
   set src(v) {
     if (!nativeOut.on) { this.el.src = v; return; }
     Object.assign(this.n, { src: v, t: 0, dur: NaN });
-    nativeOut.invoke("audio_load", { deck: this.idx, url: v });
+    nativeOut.invoke("audio_load", nativeOut.mobile ? { deck: this.idx, url: v, meta: deckMeta(v) } : { deck: this.idx, url: v });
   }
   play() {
     if (!nativeOut.on) return this.el.play();
@@ -1320,10 +1341,16 @@ const audioEls = [audioA, audioB];
 if (API_BASE) audioEls.forEach(d => { d.el.crossOrigin = "anonymous"; });
 
 // Engine -> deck events.
-if (TAURI) TAURI.event.listen("polycarbonate-audio", ({ payload: e }) => {
+function onNativeAudio(e) {
   if (!nativeOut.on) return;
   const d = audioEls[e.deck];
+  if (!d) return;
   switch (e.kind) {
+    // (the phone's player) changes the page did not ask for: a headphone
+    // button, a call, the lock screen
+    case "pause": if (!d.n.paused) { d.n.paused = true; d.fire("pause"); } break;
+    case "play": if (d.n.paused) { d.n.paused = false; d.fire("play"); } break;
+    case "remote": window.polycarbonateMedia(e.action); break;
     case "time":
       d.n.t = e.pos;
       if (e.dur) d.n.dur = e.dur;
@@ -1340,7 +1367,9 @@ if (TAURI) TAURI.event.listen("polycarbonate-audio", ({ payload: e }) => {
       d.fire("error");
       break;
   }
-});
+}
+if (TAURI) TAURI.event.listen("polycarbonate-audio", ({ payload: e }) => onNativeAudio(e));
+window.polycarbonateAudio = onNativeAudio; // (Android calls this directly)
 
 // ---------- playback chain chip ----------
 // A small tag in the transport bar naming the output path; hovering it lays out
@@ -1378,7 +1407,11 @@ function chainInfo() {
 
   // 3. decode, 4. (browser only) the mixer, 5. the device
   let exact = false, verdict;
-  if (nativeOut.on) {
+  if (nativeOut.mobile) {
+    add("Decoder", "System player", `PCM ${pcm(rate, lossy ? 0 : bits)}`.trim());
+    add("Device", "System output", "the phone's volume and rate", true);
+    verdict = "Not bit-perfect";
+  } else if (nativeOut.on) {
     add("Decoder", "Polycarbonate engine", `PCM ${pcm(f ? f.rate : rate, lossy ? 0 : bits)}`.trim());
     const dev = nativeOut.devices.find(d => d.uid === nativeOut.uid);
     if (!f) add("Device", dev ? dev.name : "Device", "starting");
@@ -1399,7 +1432,7 @@ function chainInfo() {
   const altered = stages.filter(x => x.alters).map(x => x.name.toLowerCase());
   if (verdict === "Not bit-perfect" && altered.length) verdict += `: changed at ${altered.join(", ")}`;
 
-  const label = nativeOut.on ? (f ? `${kHz(f.rate)} ${f.device_bits}-bit` : "DIRECT")
+  const label = nativeOut.on && !nativeOut.mobile ? (f ? `${kHz(f.rate)} ${f.device_bits}-bit` : "DIRECT")
     : !lossy ? (e.kind === "cd" ? "CD" : isDSD(e) ? "FLAC" : (e.codec || "flac").toUpperCase())
     : (FMT_NAMES[fmt] || fmt).replace(" kbps", "").toUpperCase();
   return { label, exact, stages, verdict, rows: stages.map(x => [x.name, [x.does, x.out].filter(Boolean).join(" > ")]) };
@@ -1408,11 +1441,11 @@ function chainInfo() {
 function paintChain() {
   const chip = $("#chainChip"), c = chainInfo();
   $("#volBtn").disabled = nativeOut.on; // fixed level: the samples go out untouched
-  $("#volBtn").title = nativeOut.on ? "Volume is fixed for direct output" : "Volume";
+  $("#volBtn").title = nativeOut.mobile ? "Use the device's volume buttons" : nativeOut.on ? "Volume is fixed for direct output" : "Volume";
   if (!c) { chip.hidden = true; $("#chainPop").hidden = true; return; }
   chip.hidden = false;
   chip.textContent = c.label;
-  chip.classList.toggle("direct", nativeOut.on);
+  chip.classList.toggle("direct", nativeOut.on && !nativeOut.mobile);
   chip.classList.toggle("exact", c.exact);
   $("#chainPop").innerHTML = c.stages.map((x, i) => `
     <div class="chStage${x.alters ? " alters" : ""}">
@@ -1444,7 +1477,7 @@ const paintOutInfo = paintChain;
 // or the device can't do it; then the server resamples (losslessly coded, but
 // no longer the original samples). Returns the target rate, or 0 for "as is".
 function resampleRate(trk) {
-  if (!nativeOut.on || !trk || trk.kind === "cd" || outFmt() !== "flac") return 0; // lossy profiles are fixed at 48 kHz
+  if (!nativeOut.on || nativeOut.mobile || !trk || trk.kind === "cd" || outFmt() !== "flac") return 0; // lossy profiles are fixed at 48 kHz
   const dev = nativeOut.devices.find(d => d.uid === nativeOut.uid);
   const ok = r => SERVER_RATES.includes(r) && (!dev || dev.rates.includes(r));
   const src = trk.sampleRate || 0;
@@ -1485,6 +1518,7 @@ async function setOutput(uid) {
   nativeOut.on = !!(uid && TAURI);
   nativeOut.format = null;
   try { localStorage.setItem("polycarbonate.output", nativeOut.uid); } catch {}
+  nativeOut.mobile = nativeOut.on && !!(nativeOut.devices.find(d => d.uid === uid) || {}).system;
   if (nativeOut.on) await nativeOut.invoke("audio_set_device", { uid, exclusive: true, bits: nativeOut.bits });
   paintOutInfo();
   pending = null;
@@ -1498,16 +1532,22 @@ async function setOutput(uid) {
 // Restore the saved output device once the engine has listed what's connected.
 async function initNativeOut() {
   if (!TAURI) return;
-  nativeOut.devices = (await nativeOut.invoke("audio_devices")) || [];
+  // A phone has one entry, its own player, and uses it unless told otherwise.
+  const SYSTEM = { uid: "system", name: "This device", transport: "system", rates: [], bit_depths: [], max_bits: 0, system: true };
+  nativeOut.devices = window.PolycarbonateAndroid ? [SYSTEM] : ((await nativeOut.invoke("audio_devices")) || []).map(d => d.system ? { ...SYSTEM, ...d } : d);
+  const phone = nativeOut.devices.find(d => d.system);
+  nativeOut.av = !!(phone && phone.codecs === "avplayer");
   let saved = "";
   try {
-    saved = localStorage.getItem("polycarbonate.output") || "";
+    saved = localStorage.getItem("polycarbonate.output");
+    if (saved === null) saved = phone ? phone.uid : "";
     nativeOut.rate = Number(localStorage.getItem("polycarbonate.outRate")) || 0;
     nativeOut.bits = Number(localStorage.getItem("polycarbonate.outBits")) || 0;
   } catch {}
   if (saved && nativeOut.devices.some(d => d.uid === saved)) {
     nativeOut.uid = saved;
     nativeOut.on = true;
+    nativeOut.mobile = !!(phone && phone.uid === saved);
     await nativeOut.invoke("audio_set_device", { uid: saved, exclusive: true, bits: nativeOut.bits });
   }
   paintOutInfo();
@@ -1565,7 +1605,12 @@ function isDSD(trk) { return (trk?.codec || "") === "dsd"; }
 function isTranscoded(trk) { return false; }
 // The stream format asked of the server; the same choice applies to browser
 // and direct output (a lossy one simply shows up as a stage in the chain).
-function outFmt() { return streamFmt === "auto" ? (netPoor() ? "opus128" : "flac") : streamFmt; }
+function outFmt() {
+  const f = streamFmt === "auto" ? (netPoor() ? "opus128" : "flac") : streamFmt;
+  return nativeOut.av && nativeOut.on && f.startsWith("opus") ? "mp3v0" : f; // Apple's player has no Ogg
+}
+// Originals Apple's player can take as they are; anything else is converted.
+const AV_CODECS = ["flac", "mp3", "alac", "aac", "pcm", "wav", "aiff", "dsd"];
 
 function streamURL(id, t, trk) {
   // Inside a share link the link's token stands in for a session.
@@ -1575,16 +1620,17 @@ function streamURL(id, t, trk) {
 function libStreamURL(id, t, trk) {
   // Remember what this entry is actually being streamed as, so the chain chip
   // describes the stream in play rather than whatever the settings say now.
-  if (trk) trk.stream = { fmt: outFmt(), rs: resampleRate(trk), dsdRate: Number(dsdRate) };
+  const fmt = outFmt() === "flac" && nativeOut.av && nativeOut.on && trk && trk.codec && !AV_CODECS.includes(trk.codec) ? "mp3v0" : outFmt();
+  if (trk) trk.stream = { fmt, rs: resampleRate(trk), dsdRate: Number(dsdRate) };
   const off = t ? `&t=${t.toFixed(2)}` : "";
   const tok = `&${tokQ()}`;
-  if (outFmt() === "flac") {
+  if (fmt === "flac") {
     const rs = resampleRate(trk);
     if (isDSD(trk)) return api(`/api/stream/${id}?fmt=flacpcm&rate=${rs || dsdRate}&bits=${nativeOut.on ? 24 : dsdBits}${off}${tok}`);
     if (rs) return api(`/api/stream/${id}?fmt=flacpcm&rate=${rs}&bits=24${off}${tok}`);
     return api(`/api/stream/${id}?${tokQ()}`); // direct file, no transcode slot
   }
-  return api(`/api/stream/${id}?fmt=${outFmt()}${off}${tok}`);
+  return api(`/api/stream/${id}?fmt=${fmt}${off}${tok}`);
 }
 // Transcoded streams carry no duration header; use the catalog's.
 function curTrackDur() {
@@ -1761,6 +1807,7 @@ const ANDROID_APP = !!window.PolycarbonateAndroid;
 let nativeMediaSent = "", nativeMediaAt = 0;
 function setNativeMedia(force) {
   if (!WIN_APP && !ANDROID_APP) return;
+  if (nativeOut.mobile) return; // the phone's player reports for itself
   const e = cur();
   let art = "";
   if (e && e.kind === "lib" && e.hasArt && e.releaseId) art = new URL(artURL(e.releaseId, 300), location.href).href;
@@ -1795,7 +1842,7 @@ if (WIN_APP && window.__TAURI__) window.__TAURI__.event.listen("polycarbonate-me
 
 function setSystemMedia() {
   setNativeMedia();
-  if (!("mediaSession" in navigator) || !window.MediaMetadata) return;
+  if (!("mediaSession" in navigator) || !window.MediaMetadata || nativeOut.mobile) return;
   const e = cur();
   if (!e) { navigator.mediaSession.metadata = null; return; }
   let artwork = [];
@@ -1963,7 +2010,8 @@ function playCurrent() {
 // second element from the background (which is where a track change usually
 // happens on a phone) is something mobile browsers refuse, and the result is
 // playback that stops between tracks. The cost is a short gap at each change.
-const SINGLE_DECK = TOUCH_FIRST;
+// (Not so with the phone's own player, which lines the next track up itself.)
+const singleDeck = () => TOUCH_FIRST && !nativeOut.on;
 const T = {
   lastErr: "", startAt: 0, pauseTimer: 0, endHandled: false,
   want: false,     // intent
@@ -2256,19 +2304,22 @@ async function aheadDownload(a, e, fmt) {
 // Preload the planned next entry into the idle element. CDs are excluded:
 // prefetching would seek the single laser away from the live stream.
 function prepareNext() {
-  if (!Q.length || playMode === "looptrack") { pending = null; return; }
+  // The phone's player moves on to whatever is lined up by itself, so a track
+  // that is no longer the plan has to be taken back out.
+  const drop = () => { pending = null; if (nativeOut.mobile && otherEl().n.src) otherEl().unload(); };
+  if (!Q.length || playMode === "looptrack") { drop(); return; }
   const ni = plannedNext();
-  if (ni < 0 || ni === qIndex) { pending = null; return; }
+  if (ni < 0 || ni === qIndex) { drop(); return; }
   if (pending && pending.index === ni && pending.id === (Q[ni].tid ?? Q[ni].n)) return; // already lined up
-  pending = null;
+  drop();
   const e = Q[ni];
   if (e.kind === "cd") return;
   // Don't compete with the track that is playing for a thin connection: line
   // the next one up once this one is fully buffered, or is nearly over.
   const d = curTrackDur(), b = audio.buffered;
   const buffered = b && b.length ? b.end(b.length - 1) : 0;
-  if (d && !(d - T.pos < (SINGLE_DECK ? 60 : 45) || buffered >= d - 2 || nativeOut.on)) return;
-  if (SINGLE_DECK) {
+  if (d && !(d - T.pos < (singleDeck() ? 60 : 45) || buffered >= d - 2 || nativeOut.on)) return;
+  if (singleDeck()) {
     // Download the whole of the next track now, so that changing to it needs
     // nothing from the network (see "tracks ahead" below).
     pending = { el: null, index: ni, id: e.tid ?? e.n };
@@ -2433,6 +2484,8 @@ function trackEnd() {
   if (T.want && cur() && cur().kind !== "cd" && d > 0 && T.pos < d - 3) { recover(); return; }
   T.endHandled = true;
   const ni = plannedNext();
+  const lined = pending && pending.index === ni && pending.el === otherEl();
+  if (nativeOut.mobile && !lined && otherEl().n.src) otherEl().unload(); // (it would have started by itself)
   if (ni < 0) { // played through to the end of the queue
     T.want = false;
     setState("paused");
@@ -3908,8 +3961,8 @@ function settingsHTML(st) {
       </div>
       ${nativeOut.devices.length ? `<h4 title="plays straight to the device at each track's own sample rate, taking it over while in use">Output</h4>
       <select id="setOutput">
-        <option value="">System audio</option>
-        ${nativeOut.devices.map(d => `<option value="${esc(d.uid)}">${esc(d.name)} (${esc(d.transport)}, direct)</option>`).join("")}
+        <option value="">${nativeOut.devices.some(d => d.system) ? "Web player (older, less reliable in the background)" : "System audio"}</option>
+        ${nativeOut.devices.map(d => d.system ? `<option value="${esc(d.uid)}">System player</option>` : `<option value="${esc(d.uid)}">${esc(d.name)} (${esc(d.transport)}, direct)</option>`).join("")}
       </select>
       <div id="setOutFmt" class="artSearch" hidden>
         <select id="setOutRate" title="sample rate sent to the device"></select>
@@ -4001,8 +4054,8 @@ async function buildSettings(box) {
     // Rate and depth choices come from what the selected device reports.
     const fillFmt = () => {
       const dev = nativeOut.devices.find(d => d.uid === nativeOut.uid);
-      $("#setOutFmt").hidden = !dev;
-      if (!dev) return;
+      $("#setOutFmt").hidden = !dev || !!dev.system;
+      if (!dev || dev.system) return;
       $("#setOutRate").innerHTML = `<option value="0">Match each track</option>` +
         dev.rates.filter(r => SERVER_RATES.includes(r)).map(r => `<option value="${r}">Always ${kHz(r)}</option>`).join("");
       $("#setOutBits").innerHTML = `<option value="0">Widest (${dev.max_bits || 32}-bit)</option>` +
@@ -4380,7 +4433,7 @@ document.addEventListener("visibilitychange", () => {
 // copy of what it is sending the device for the visualizers to analyse.
 let tapOn = false, tapBusy = false;
 function setNativeTap(on) {
-  on = !!(on && nativeOut.on);
+  on = !!(on && nativeOut.on && !nativeOut.mobile);
   if (on === tapOn) return;
   tapOn = on;
   if (TAURI) nativeOut.invoke("audio_tap", { on });

@@ -57,6 +57,13 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # (Also in Info.ios.plist, which the Tauri build merges in; repeated
+        # here so that regenerating the project alone does not drop them.)
+        UIBackgroundModes: [audio]
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Polycarbonate connects to your music server on the local network.
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
     entitlements:

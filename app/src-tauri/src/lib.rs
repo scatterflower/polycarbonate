@@ -1,8 +1,8 @@
 //! Polycarbonate app shell. The UI is the same web frontend the server embeds; this
 //! adds what a browser can't do: exclusive, bit-perfect output to an audio
-//! device (macOS today; elsewhere the commands are inert and the UI falls back
-//! to its normal browser playback), and reading audio CDs in this machine's
-//! drive (desktop systems).
+//! device (macOS and Windows), the phone's own player with its lock-screen
+//! controls (iOS here, Android in its activity), and reading audio CDs in this
+//! machine's drive (desktop systems).
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod cd;
@@ -11,6 +11,8 @@ mod cd;
 mod engine;
 #[cfg(target_os = "macos")]
 mod hal;
+#[cfg(target_os = "ios")]
+mod ios_player;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod pcm;
 #[cfg(target_os = "windows")]
@@ -88,7 +90,7 @@ mod cmds {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "ios")))]
 mod cmds {
     #[tauri::command]
     pub fn audio_devices() -> Vec<serde_json::Value> {
@@ -277,7 +279,28 @@ pub fn run() {
             cd::cd_stop
         ]);
 
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    #[cfg(target_os = "ios")]
+    let builder = builder
+        .setup(|app| {
+            ios_player::attach(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            ios_player::audio_devices,
+            ios_player::audio_set_device,
+            ios_player::audio_load,
+            ios_player::audio_play,
+            ios_player::audio_pause,
+            ios_player::audio_seek,
+            ios_player::audio_loop,
+            ios_player::audio_release,
+            debug_log,
+            open_external,
+            media_update
+        ]);
+
+    // (Android's player is reached through the activity: see PlayerService.kt.)
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux", target_os = "ios")))]
     let builder = builder.invoke_handler(tauri::generate_handler![cmds::audio_devices, debug_log, open_external, media_update]);
 
     builder.build(tauri::generate_context!()).expect("error while building the Polycarbonate app").run(|_app, _event| {
