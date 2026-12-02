@@ -30,6 +30,13 @@ tauri-plugin-opener = "2"
 [profile.release]
 opt-level = 3
 
+# Proc macros and build scripts run on the machine doing the build, whatever
+# the target. They are not stripped: cross builds put another toolchain's
+# `strip` on the path (LLVM's for Windows, the NDK's for Android), and a macOS
+# library that one has been through will not load ("can't find crate for ...").
+[profile.release.build-override]
+strip = "none"
+
 # Debug builds still rip at a drive's pace: the ripper and its encoder are optimised.
 [profile.dev.package.cdrip]
 opt-level = 3
