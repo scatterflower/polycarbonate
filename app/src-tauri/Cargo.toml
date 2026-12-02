@@ -1,6 +1,6 @@
 [package]
 name = "polycarbonate-app"
-version = "0.1.0"
+version = "1.0.0"
 description = "Polycarbonate desktop/mobile shell with bit-perfect native audio output"
 edition = "2021"
 license = "MIT"

@@ -94,7 +94,7 @@ number, the number goes there and the full `11a` beside it in a `----:com.apple.
 | Key | Meaning |
 |---|---|
 | `POLYCARBONATE_SOURCE` | Provenance: `rip`, `bandcamp`, `web`, `torrent` (today inferred from directory; tag wins when present) |
-| `POLYCARBONATE_RIP_TOOL` | What ripped it: `EAC`, `whipper`, or `Polycarbonate 0.1.0` for discs ripped in the app |
+| `POLYCARBONATE_RIP_TOOL` | What ripped it: `EAC`, `whipper`, or `Polycarbonate <version>` for discs ripped in the app |
 | `POLYCARBONATE_RIP_DRIVE` | The drive and the read offset used, e.g. `SONY PS-SYSTEM 302R (read offset +216)` (written by the app's ripper) |
 | `POLYCARBONATE_SHADOW` | `1` marks a duplicate kept in the shadow library (future) |
 

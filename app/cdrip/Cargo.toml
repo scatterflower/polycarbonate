@@ -1,6 +1,6 @@
 [package]
 name = "cdrip"
-version = "0.1.0"
+version = "1.0.0"
 description = "Audio CD extraction for the Polycarbonate app: drive access, verified reads, AccurateRip, FLAC"
 edition = "2021"
 license = "MIT"
