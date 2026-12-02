@@ -4,7 +4,8 @@
 // scripts. A batch can be one album or a whole folder tree of them.
 
 const UP_AUDIO = /\.(flac|mp3|m4a|ogg|opus|wav|dsf|dff|aiff?|ape|wv)$/i, UP_ART = /\.(jpe?g|png)$/i;
-const UP_SOURCE_NAMES = { unspecified: "Unspecified", bandcamp: "Bandcamp", downloads: "Downloads", rips: "Rips", torrents: "Torrents" };
+// Folder names are shown capitalised.
+const UP_SOURCE_NAMES = new Proxy({}, { get: (_, s) => typeof s === "string" && s ? s[0].toUpperCase() + s.slice(1) : s });
 const up = {
   data: null,          // the server's list: {batches, sources, discogsReady}
   confirmed: new Set(),// "batch/n" the uploader has ticked as correct

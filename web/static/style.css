@@ -1254,7 +1254,7 @@ html:has(#artistView:not([hidden])) { overflow: hidden; }
   background-color: rgba(35,36,40,.7);
   backdrop-filter: blur(10px);
 }
-#visParamsBtn, #npvClose, #lyrBtn, #queueBtn, #fsBtn {
+#visParamsBtn, #npvClose, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn {
   background: rgba(35,36,40,.7);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
@@ -1959,7 +1959,7 @@ html { overflow-x: clip; }
   }
   #npvTools { order: -1; flex: 0 0 100%; margin: 0; gap: 6px; }
   #visSel { flex: 1; min-width: 0; height: 44px; }
-  #visParamsBtn, #npvClose, #lyrBtn, #queueBtn, #fsBtn {
+  #visParamsBtn, #npvClose, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn {
     flex: none; width: 44px; height: 44px; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
   }
@@ -2050,7 +2050,7 @@ a.t1:hover .mq, a.t2a:hover .mq { text-decoration: underline; }
 /* A lone icon is the control: no border, no fill. Hover and "on" are shown by
    colour (and a faint wash), keyboard focus by the standard outline. */
 #filterBtn, #queueBtnTop, #npBtnTop, #appMenu, #navBtn,
-#visParamsBtn, #lyrBtn, #queueBtn, #fsBtn, #npvClose,
+#visParamsBtn, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn, #npvClose,
 #avClose, #arvClose, #varClose, #avMenuBtn, .arvMenuBtn, .arvPlay,
 #expander .actions .act, .usrDel, #queueDrawerClose, #navClose, #searchClear {
   border-color: transparent !important;
@@ -2059,7 +2059,7 @@ a.t1:hover .mq, a.t2a:hover .mq { text-decoration: underline; }
   color: var(--text-dim);
   transition: color .12s ease, background .12s ease;
 }
-:is(#filterBtn, #queueBtnTop, #npBtnTop, #appMenu, #navBtn, #visParamsBtn, #lyrBtn, #queueBtn, #fsBtn, #npvClose,
+:is(#filterBtn, #queueBtnTop, #npBtnTop, #appMenu, #navBtn, #visParamsBtn, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn, #npvClose,
     #avClose, #arvClose, #varClose, #avMenuBtn, .arvMenuBtn, .arvPlay, #expander .actions .act, .usrDel,
     #queueDrawerClose, #navClose):hover { color: var(--text); background: rgba(255, 255, 255, .08) !important; }
 :is(#filterBtn, #queueBtnTop, #npBtnTop, #lyrBtn, #queueBtn, .queueTgl).on { color: var(--accent); }
@@ -2789,3 +2789,8 @@ button.act.danger:hover { background: rgba(247, 118, 142, .12); }
 .privacyBody p, .privacyBody li { color: var(--text-dim); margin: 0 0 8px; }
 .privacyBody ul { padding-left: 18px; margin: 0 0 8px; }
 .privacyBody a { color: var(--accent); }
+
+.delAlbums { display: block; margin: 0 0 12px; font-size: 13px; line-height: 1.45; }
+.delAlbums input { margin-right: 6px; vertical-align: -2px; }
+.siHelp { margin: 4px 0 10px; font-size: 12px; line-height: 1.45; color: var(--dim, #9a9da3); }
+.siHelp a { color: inherit; text-decoration: underline; }

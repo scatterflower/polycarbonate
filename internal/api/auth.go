@@ -650,10 +650,11 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-// deleteMe: DELETE /api/me with {"password": "..."} removes the caller's own
-// account and everything kept for it (sessions, API tokens, playlists, saved
-// library, settings, Last.fm link). Albums it added stay in the library,
-// without an owner. Not for a shared, blank-password account (an admin
+// deleteMe: DELETE /api/me with {"password": "...", "albums": bool} removes
+// the caller's own account and everything kept for it (sessions, API tokens,
+// playlists, saved library, settings, Last.fm link). With albums set, the
+// albums it added go too, except those someone else has saved, which pass to
+// them; without it they stay in the library, without an owner. Not for a shared, blank-password account (an admin
 // removes those), not for the last admin, and not through an API token.
 func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 	me := caller(r)
@@ -663,6 +664,7 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Password string `json:"password"`
+		Albums   bool   `json:"albums"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpErr(w, 400, fmt.Errorf("bad request"))
@@ -685,11 +687,29 @@ func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, 409, fmt.Errorf("this is the only admin account: make someone else an admin first"))
 		return
 	}
+	removed := 0
+	if req.Albums {
+		ids, _ := s.st.OwnedReleases(me.id)
+		for _, id := range ids {
+			dir, err := s.st.ReleaseDir(id)
+			if err != nil {
+				continue
+			}
+			passedTo, err := s.removeAlbum(dir)
+			if err != nil {
+				httpErr(w, 500, fmt.Errorf("could not remove your albums (%v); the account was not deleted", err))
+				return
+			}
+			if passedTo == "" {
+				removed++
+			}
+		}
+	}
 	if err := s.st.DeleteUser(me.id); err != nil {
 		httpErr(w, 500, err)
 		return
 	}
-	writeJSON(w, map[string]bool{"ok": true})
+	writeJSON(w, map[string]any{"ok": true, "albumsRemoved": removed})
 }
 
 func newToken() (string, error) {

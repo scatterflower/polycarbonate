@@ -19,15 +19,20 @@
 <body>
 <main id="privacy">
 <h1>Privacy</h1>
-<p class="dim">Polycarbonate apps and web player. Last changed 1 December 2026.</p>
+<p class="dim">Polycarbonate apps and web player. Last changed 2 December 2026.</p>
 
 <p>Polycarbonate is a player for a music library that you, or someone you know, host on your own
-server. There is no Polycarbonate service: the people who make the app do not run the server you
-connect to, never receive what you send it, and collect nothing from the app.</p>
+server. It is made by Marisa Poss (<a href="mailto:app@tahoma.network">app@tahoma.network</a>).
+There is no Polycarbonate service: the developer does not run the server you connect to, never
+receives what you send it, and collects nothing from the app.</p>
 
-<h2>What the app's makers collect</h2>
+<h2>What the developer collects</h2>
 <p>Nothing. The app has no analytics, no advertising, no crash reporting and no tracking, and it
-does not contact any server of ours.</p>
+does not contact any server of the developer's.</p>
+<p>The one exception is the demonstration server, <code>musicdemo.scatter.flowers</code>, which
+the developer runs so that the app can be tried and reviewed. It holds only test accounts and
+freely licensed music. If you sign in to it, it sees what any server you sign in to sees (below),
+keeps ordinary web server logs, and is reset regularly.</p>
 
 <h2>What stays on your device</h2>
 <ul>
@@ -53,22 +58,37 @@ play. You can unlink it in Settings at any time.</li>
 <li><b>MusicBrainz</b>, <b>Discogs</b> and the <b>Cover Art Archive</b>: the server looks up album
 details and cover art by album name or disc layout.</li>
 <li><b>LRCLIB</b>: the server looks up lyrics by artist and title.</li>
-<li><b>AccurateRip</b> and the <b>Cover Art Archive</b>, in the desktop app when you rip a CD: the
-app itself sends the disc's track layout to check the rip, and fetches the cover.</li>
+<li><b>AccurateRip</b> and the <b>Cover Art Archive</b>, on a computer with a CD drive when you
+rip a CD: the app itself sends the disc's track layout to check the rip, and fetches the cover.</li>
 </ul>
 <p>Links to those sites open in your browser, where their own policies apply.</p>
 
-<h2>Your account and deleting it</h2>
-<p>Accounts exist only on the server you use; its administrator creates them. You can delete your
-own account, with its playlists, saved library, tokens and Last.fm link, in Settings, Account,
-Delete account. The server's administrator can also remove any account, and removing the server's
-data removes everything.</p>
+<h2 id="delete-account">Deleting your Polycarbonate account</h2>
+<p>Accounts exist only on the server you use; its administrator creates them, and the developer
+holds no account data. To delete yours:</p>
+<ul>
+<li><b>In a web browser:</b> open your server's address, sign in, and choose Settings, Account,
+Delete account. No app is needed.</li>
+<li><b>In the app:</b> the same, Settings, Account, Delete account.</li>
+<li><b>If you cannot sign in</b> (a forgotten password, or an account shared by several people):
+ask the person who runs your server, who can remove any account. If you do not know who that is,
+write to <a href="mailto:app@tahoma.network">app@tahoma.network</a> and we will help you find out;
+we cannot delete it for you, because we have no access to your server.</li>
+</ul>
+<p><b>What is deleted:</b> the account and its sign-in sessions, API tokens, playlists, saved
+library, settings and Last.fm link, at once and for good. If you choose "also remove the albums I
+added", those albums leave the library too (one that somebody else has saved passes to them
+instead) and their files are erased from the server after 14 days.</p>
+<p><b>What is kept:</b> if you do not choose that, albums you added stay in the server's library
+with no owner. Edits you made to album details stay. Share links you already handed out stop
+working when they expire, at most 7 days after they were made. Nothing is kept anywhere else.</p>
 
 <h2>Children</h2>
 <p>The app is not directed at children and collects no information from anyone.</p>
 
 <h2>Changes and contact</h2>
-<p>Changes to this page are published here with a new date. Questions:
+<p>Changes to this page are published here with a new date. Questions about privacy or the app:
+<a href="mailto:app@tahoma.network">app@tahoma.network</a>, or
 <a href="https://github.com/scatterflower/polycarbonate/issues">github.com/scatterflower/polycarbonate</a>.</p>
 </main>
 </body>

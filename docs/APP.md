@@ -30,9 +30,10 @@ One frontend, two ways to run it:
 gapless playback. Each deck has two outputs behind it:
 
 - **browser**: the wrapped `<audio>` element. This is the web path, unchanged.
-- **native**: the app's engine (`engine.rs`). Chosen per device in Settings, Output. The engine
-  is the same on every system; the device layer under it is `hal.rs` (CoreAudio) on macOS and
-  `wasapi.rs` on Windows.
+- **native**: on a computer, the app's engine (`engine.rs`), chosen per device in Settings,
+  Output. The engine is the same on every system; the device layer under it is `hal.rs`
+  (CoreAudio) on macOS and `wasapi.rs` on Windows. On a phone, the system's own player (below),
+  which is the default there.
 
 Nothing above `Deck` knows which is in use; switching output mid-track carries on from the same spot.
 
@@ -81,28 +82,54 @@ sound), `play <device> <url> [seconds]` (audible). Checked so far against a virt
 (every rate opens; a 96 kHz/24-bit track played through the engine); there is no loopback
 bit-exactness check on Windows as there is with BlackHole on the Mac.
 
+## Phones: the system's player
+
+On iOS and Android the native output is the phone's own player, not a device taken over. The
+page still owns the queue and drives two decks with the same commands and events as the desktop
+engine (`audio_load`, `audio_play`, ... and `polycarbonate-audio` events), but here the two decks
+are the player's current item and the item queued after it. The player therefore moves from one
+track to the next by itself, gaplessly where the format allows, and tells the page afterwards
+(`ended` for one deck, `playing` for the other); the page only has to keep the next track lined
+up, which it does as soon as a track starts. A track that stops being the plan is taken back out
+(`prepareNext`). Each load carries the title, artist, album and cover address for the lock screen.
+
+- **iOS** (`gen/apple/Sources/polycarbonate-app/Player.swift`, reached from `ios_player.rs`
+  through C functions): `AVQueuePlayer`, the playback audio session, `MPNowPlayingInfoCenter`
+  and `MPRemoteCommandCenter` (lock screen, Control Centre, headphones, CarPlay), interruptions
+  and route changes. Apple's player has no Ogg support, so Opus streams are asked for as MP3 and
+  originals it cannot read (Vorbis, Opus and the like) are converted by the server.
+- **Android** (`PlayerService.kt`, reached through `PolycarbonateAndroid.postMessage({cmd:
+  "audio", ...})` and answered through `window.polycarbonateAudio`): Media3 `ExoPlayer` in a
+  `MediaSessionService`, which supplies the notification, lock screen, headset and car controls,
+  audio focus, pausing when headphones are pulled, the foreground state and its own wake lock
+  while a stream plays.
+- Play and pause from outside the app are done by the player at once and reported to the page
+  (`play` / `pause` events); next and previous are passed to the page, whose queue it is.
+- Settings, Output offers "Web player" as the alternative: the web view's `<audio>` element, as
+  before (one deck, with the next track downloaded ahead). It has no way to keep going if the
+  system suspends the web view.
+- Not available with the system's player: the visualizers (nothing taps its output).
+- **Testing**: in the simulator, `SIMCTL_CHILD_POLYCARBONATE_MUTE=1` mutes the player; the
+  emulator is run with `-no-audio`.
+
 ## Android
 
 The same web UI in a Tauri Android shell (`src-tauri/gen/android`, which is kept in the
-repository because it carries hand-written code). Playback is the web view's; there is no
-direct output and no CD support on Android.
+repository because it carries hand-written code). There is no direct output and no CD support
+on Android.
 
-- **Background playback and the system's controls** (`PlaybackService.kt`): a web view on its
-  own is paused when its screen is left, gets no media notification, and is stopped in the
-  background. So the page reports what is playing to a foreground media service
-  (`window.PolycarbonateAndroid.postMessage(...)`, from `setNativeMedia` in `app.js`; the object is
-  given to the app's own pages only), which holds a
-  media session (notification and quick-settings player with cover and seek bar, lock screen,
-  headset, Bluetooth and car buttons), a wake lock and a Wi-Fi lock while music plays. Buttons
-  come back to the page as `polycarbonateMedia(action)`. Pulling out headphones pauses.
-  `MainActivity` resumes the web view straight after Android pauses it while music is playing
-  (and again whenever playback is started from the background), and lets Play work without a
-  touch (for those buttons). After a pause the service stays in the foreground for ten minutes
-  (what Android's own media library does, and what the system enforces for a paused session),
-  then steps down but keeps its notification and session; Play from there brings it back up.
-  The app never asks for exemption from battery optimisation (Google Play forbids that for a
-  player): on a phone that restricts it, a one-time hint offers the way to the system's battery
-  settings.
+- **The web player's service** (`PlaybackService.kt`), used only when Output is set to "Web
+  player": a web view on its own is paused when its screen is left, gets no media notification,
+  and is stopped in the background. So the page reports what is playing to a foreground media
+  service (`setNativeMedia` in `app.js`), which holds a media session; buttons come back to the
+  page as `polycarbonateMedia(action)`. `MainActivity` resumes the web view straight after
+  Android pauses it while music is playing. After a pause the service stays in the foreground
+  for ten minutes, then steps down but keeps its notification and session.
+- **Battery**: the app never asks for exemption from battery optimisation (Google Play forbids
+  that for a player): on a phone that restricts it, a one-time hint offers the way to the
+  system's battery settings.
+- **Backup**: app data is excluded from cloud backup and device-to-device transfer, so the
+  sign-in token stays on the phone.
 - **Links** to other sites open in the system browser, and the app's view refuses to navigate
   anywhere but its own bundled pages (`own_pages_only` in `lib.rs`), on every platform.
 - **Back** closes what is on top (queue, menu, dialog), then goes back a page

@@ -1,0 +1,35 @@
+name: Pages
+
+# The support page and a copy of the privacy page, at a fixed public address
+# for the app stores' listings (https://scatterflower.github.io/polycarbonate/).
+on:
+  push:
+    branches: [main]
+    paths: [site/**, web/static/privacy.html, web/static/icon-192.png, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir _site
+          cp site/* _site/
+          cp web/static/privacy.html _site/privacy.html
+          cp web/static/icon-192.png _site/icon.png
+      - uses: actions/upload-pages-artifact@v3
+      - id: deploy
+        uses: actions/deploy-pages@v4

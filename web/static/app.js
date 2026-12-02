@@ -5083,7 +5083,8 @@ async function openPrivacy() {
 function openDeleteAccount() {
   openModal(`<div class="mhead"><h3>Delete account <span class="mhSub">${esc(authUser)}</span></h3><button id="mClose">${icon("x")}</button></div>
     <form class="mbody" id="delForm">
-      <p class="delWhat">Your account on ${esc((API_BASE || location.host).replace(/^https?:\/\//, ""))} is removed, with its playlists, saved library, settings, API tokens and Last.fm link. Albums you added stay in the library. This can't be undone.</p>
+      <p class="delWhat">Your account on ${esc((API_BASE || location.host).replace(/^https?:\/\//, ""))} is removed, with its playlists, saved library, settings, API tokens and Last.fm link. This can't be undone.</p>
+      ${myLib.owned.size ? `<label class="delAlbums"><input type="checkbox" id="delAlbums"> Also remove the ${myLib.owned.size === 1 ? "album" : `${myLib.owned.size} albums`} I added <span class="dim">(otherwise ${myLib.owned.size === 1 ? "it stays" : "they stay"} in the library; one that someone else has saved passes to them)</span></label>` : ""}
       <div class="artSearch"><input id="delPass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password"></div>
       <div class="mfoot"><span id="mStatus" role="status"></span><button type="button" class="act" id="delCancel">Cancel</button><button class="act danger" id="delGo">Delete account</button></div>
     </form>`);
@@ -5091,7 +5092,7 @@ function openDeleteAccount() {
   $("#delForm").onsubmit = async e => {
     e.preventDefault();
     $("#delGo").disabled = true;
-    const r = await fetch("/api/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("#delPass").value }) });
+    const r = await fetch("/api/me", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("#delPass").value, albums: !!($("#delAlbums") && $("#delAlbums").checked) }) });
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       $("#mStatus").textContent = d.error || "That didn't work.";
@@ -5135,6 +5136,7 @@ function openSignin() {
 
   let httpWarned = "";
   $("#siPrivacy").onclick = openPrivacy;
+  $("#siHelp").hidden = !IS_APP;
   $("#signinForm").onsubmit = async e => {
     e.preventDefault();
     err.hidden = true;

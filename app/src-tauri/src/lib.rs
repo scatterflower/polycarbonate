@@ -120,8 +120,9 @@ fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
 fn own_pages_only<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("own-pages-only")
         .on_navigation(|webview, url| {
-            let own = matches!(url.scheme(), "tauri" | "about" | "blob" | "data")
-                || matches!(url.host_str(), Some("tauri.localhost") | Some("localhost") | Some("127.0.0.1"));
+            // (a development build is served from this machine)
+            let dev = cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"));
+            let own = dev || matches!(url.scheme(), "tauri" | "about" | "blob" | "data") || url.host_str() == Some("tauri.localhost");
             if !own && is_web_address(url.as_str()) {
                 // Handed over from another thread: this runs on the interface
                 // thread, and on Android opening a link from there waits on

@@ -313,7 +313,7 @@ func init() {
 				"genre":     str("Genre tag contains this"),
 				"year_from": num("Released in or after this year"),
 				"year_to":   num("Released in or before this year"),
-				"source":    str("Source folder exactly: bandcamp, downloads, rips, torrents or unspecified"),
+				"source":    str("Source folder exactly: purchases, downloads, rips, unspecified, or another folder the library already has"),
 				"owner":     str("Owned by this account"),
 				"codec":     str("Format contains this, e.g. flac, mp3, alac, dsd"),
 				"missing":   enum("Only albums lacking this", "link", "art", "year", "genre"),

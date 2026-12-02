@@ -86,7 +86,7 @@ var apiDocs = map[string]string{
 	"GET /api/share/{token}":  "What a share link opens (no credential needed).",
 	// uploads
 	"GET /api/uploads":                         "Upload batches being staged, with each album's state and proposed match.",
-	"POST /api/uploads":                        "Open an upload batch. Body: {source: unspecified|bandcamp|downloads|rips|torrents}.",
+	"POST /api/uploads":                        "Open an upload batch. Body: {source: unspecified|purchases|downloads|rips, or any folder GET /api/sources lists}.",
 	"PUT /api/uploads/{id}/file":               "Send one file into a batch (not available through api_request).",
 	"POST /api/uploads/{id}/analyze":           "Look up every staged album. Body: {matchFrom: mb|discogs, redo: false}.",
 	"GET /api/uploads/{id}/albums/{n}/search":  "?source=&album=&artist=&barcode=&catno=. Candidates for one staged album.",
@@ -111,7 +111,7 @@ var apiDocs = map[string]string{
 	"POST /api/users":          "Create an account.",
 	"PUT /api/users/{name}":    "Change an account's access level or password.",
 	"DELETE /api/users/{name}": "Delete an account.",
-	"DELETE /api/me":           "Delete the signed-in account and everything kept for it. Body: {password}. Albums it added stay in the library. Not for shared accounts, the last admin, or API tokens.",
+	"DELETE /api/me":           "Delete the signed-in account and everything kept for it. Body: {password, albums: true to remove the albums it added as well (ones someone else saved pass to them)}. Not for shared accounts, the last admin, or API tokens.",
 	"GET /api/tokens":          "API tokens (never the tokens themselves): the caller's own, or every account's for an admin.",
 	"POST /api/tokens":         "Mint an API token. Body: {name, role: playback|library|admin (no higher than the account's), username (admins only; default: the caller), expiresDays (0 = never)}. The reply shows the token once. Not for shared, blank-password accounts, except by an admin.",
 	"DELETE /api/tokens/{id}":  "Revoke an API token (one's own; any, for an admin).",

@@ -547,8 +547,7 @@ function routeArtistName() {
 }
 
 // ---------- sources (the library's top-level folders) ----------
-const SOURCE_NAMES = { unspecified: "Unspecified", bandcamp: "Bandcamp", downloads: "Downloads", rips: "Rips", torrents: "Torrents" };
-const sourceLabel = s => SOURCE_NAMES[s] || s;
+const sourceLabel = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 
 // Ask for a new source's name and make it. Returns its name, or null.
 async function createSource() {

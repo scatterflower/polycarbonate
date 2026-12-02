@@ -5,14 +5,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- (taken by the system player itself while a stream is playing, and let go when it pauses) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- (the Wi-Fi permission is for the playback lock only: a device without Wi-Fi is fine) -->
-    <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
-    <!-- allowBackup off: the sign-in token in the web view's storage stays on the device. -->
+    <!-- No backup and no device-to-device transfer: the sign-in token in the
+         web view's storage stays on this device. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.polycarbonate_app"

@@ -77,6 +77,39 @@ def main():
             if not os.path.exists(path): print("missing", path); continue
             compose(path, size, share, radius, title, sub).save(os.path.join(out, name, f"{i}-{shot.split('-', 1)[1]}.png"), optimize=True)
         print(name, size)
+    feature_graphic(src, out)
+
+
+
+def feature_graphic(src, out):
+    """Google Play's 1024x500 banner: the icon and name beside two captures."""
+    W, H = 1024, 500
+    here = os.path.dirname(os.path.abspath(__file__))
+    shots = [Image.open(os.path.join(src, "android", n + ".png")).convert("RGB") for n in ("3-now", "1-library")]
+    im = background((W, H), shots[0].resize((8, 8)).getpixel((4, 3))).convert("RGBA")
+    for i, shot in enumerate(reversed(shots)):
+        sw = 230
+        shot = shot.resize((sw, int(shot.height * sw / shot.width)), Image.LANCZOS)
+        mask = Image.new("L", shot.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, shot.width - 1, shot.height - 1], radius=22, fill=255)
+        x, y = (760, 110) if i == 0 else (560, 50)
+        shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).rounded_rectangle([x - 4, y + 10, x + sw + 4, y + shot.height], radius=22, fill=(0, 0, 0, 180))
+        im = Image.alpha_composite(im, shadow.filter(ImageFilter.GaussianBlur(18)))
+        im.paste(shot, (x, y), mask)
+        ImageDraw.Draw(im).rounded_rectangle([x, y, x + sw - 1, y + shot.height - 1], radius=22, outline=(70, 72, 80), width=2)
+    icon = Image.open(os.path.join(here, "..", "web", "static", "icon-512.png")).convert("RGBA").resize((112, 112), Image.LANCZOS)
+    mask = Image.new("L", icon.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, 111, 111], radius=25, fill=255)
+    im.paste(icon, (64, 118), mask)
+    d = ImageDraw.Draw(im)
+    d.text((64, 258), "Polycarbonate", font=font(60, True), fill=(240, 241, 244))
+    d.text((66, 336), "Your music library,", font=font(27, False), fill=(170, 174, 182))
+    d.text((66, 372), "played from your own server", font=font(27, False), fill=(170, 174, 182))
+    os.makedirs(os.path.join(out, "android-feature"), exist_ok=True)
+    im.convert("RGB").save(os.path.join(out, "android-feature", "feature-1024x500.png"), optimize=True)
+    print("android-feature (1024, 500)")
+
 
 if __name__ == "__main__":
     main()

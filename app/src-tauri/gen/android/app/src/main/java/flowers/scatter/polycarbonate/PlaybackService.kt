@@ -13,12 +13,10 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
@@ -30,12 +28,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-// Playback itself happens in the web view. This service is what makes Android
-// treat the app as a music player while it does: a media session (lock
-// screen, notification, headset and car buttons, the system's output
-// switcher), a foreground notification so the app is not stopped in the
-// background, and wake and Wi-Fi locks so a stream keeps arriving with the
-// screen off.
+// For playing through the web view (Settings, Output, "Web player"); the
+// phone's own player, the default, is PlayerService. This service is what
+// makes Android treat the app as a music player while the web view plays: a
+// media session (lock screen, notification, headset and car buttons, the
+// system's output switcher) and a foreground notification so the app is not
+// stopped in the background. It holds no wake lock of its own: the system
+// keeps the phone awake while audio is coming out.
 //
 // After a pause the service stays in the foreground for ten minutes: the
 // figure Android's own media library uses and the system itself enforces for
@@ -73,8 +72,6 @@ class PlaybackService : Service() {
   }
 
   private lateinit var session: MediaSessionCompat
-  private var wake: PowerManager.WakeLock? = null
-  private var wifi: WifiManager.WifiLock? = null
   private val main = Handler(Looper.getMainLooper())
   private var artUrl = ""
   private var art: Bitmap? = null
@@ -121,11 +118,6 @@ class PlaybackService : Service() {
     val open = packageManager.getLaunchIntentForPackage(packageName)
     if (open != null) session.setSessionActivity(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     session.isActive = true
-    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-    wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "polycarbonate:playback").apply { setReferenceCounted(false) }
-    @Suppress("DEPRECATION")
-    wifi = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
-      .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "polycarbonate:playback").apply { setReferenceCounted(false) }
     val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
     if (Build.VERSION.SDK_INT >= 33) registerReceiver(noisy, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(noisy, filter)
   }
@@ -171,10 +163,8 @@ class PlaybackService : Service() {
     startInForeground(notification(s.optString("title"), s.optString("artist"), isPlaying))
     main.removeCallbacks(stepDown)
     if (isPlaying) {
-      wake?.acquire(4 * 60 * 60 * 1000L)
-      wifi?.acquire()
     } else {
-      // Paused: the locks go at once; the foreground state a while later (see the top of this file).
+      // Paused: the foreground state goes a while later (see the top of this file).
       release()
       main.postDelayed(stepDown, foregroundAfterPauseMs)
     }
@@ -224,8 +214,6 @@ class PlaybackService : Service() {
   }
 
   private fun release() {
-    try { if (wake?.isHeld == true) wake?.release() } catch (e: Exception) {}
-    try { if (wifi?.isHeld == true) wifi?.release() } catch (e: Exception) {}
   }
 
   // The app was swiped away: the web view (and the music) goes with it.

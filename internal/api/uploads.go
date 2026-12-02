@@ -40,7 +40,7 @@ const (
 )
 
 // The folders an upload can be filed under; the first is the default.
-var uploadSources = []string{"unspecified", "bandcamp", "downloads", "rips", "torrents"}
+var uploadSources = []string{"unspecified", "purchases", "downloads", "rips"}
 
 type upBatch struct {
 	ID      string `json:"id"`
@@ -1278,27 +1278,40 @@ func (s *Server) deleteRelease(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, 400, fmt.Errorf("that album can't be removed from here"))
 		return
 	}
+	passedTo, err := s.removeAlbum(dir)
+	if err != nil {
+		httpErr(w, 500, err)
+		return
+	}
+	if passedTo != "" {
+		writeJSON(w, map[string]any{"removed": false, "passedTo": passedTo})
+		return
+	}
+	writeJSON(w, map[string]any{"removed": true})
+}
+
+// removeAlbum takes an album out of the library on its owner's behalf. If
+// someone else has saved it, it passes to them instead (their name is
+// returned); otherwise it goes to the trash, which is emptied after 14 days.
+func (s *Server) removeAlbum(dir string) (passedTo string, err error) {
+	root := filepath.Clean(s.sc.Root())
 	ownerID := s.st.OwnerID(dir)
 	if savers, _ := s.st.AlbumSavers(dir, ownerID); len(savers) > 0 {
 		if err := s.st.TransferAlbum(dir, savers[0]); err != nil {
-			httpErr(w, 500, err)
-			return
+			return "", err
 		}
 		owners, _ := s.st.OwnerNames()
-		writeJSON(w, map[string]any{"removed": false, "passedTo": owners[dir]})
-		return
+		return owners[dir], nil
 	}
 	s.up.mu.Lock()
 	defer s.up.mu.Unlock()
 	trash := filepath.Join(root, ".trash")
 	if err := os.MkdirAll(trash, 0o755); err != nil {
-		httpErr(w, 500, err)
-		return
+		return "", err
 	}
 	dest := filepath.Join(trash, fmt.Sprintf("%d-%s", time.Now().Unix(), safeName(filepath.Base(filepath.Dir(dir))+" - "+filepath.Base(dir), "album")))
 	if err := os.Rename(dir, dest); err != nil {
-		httpErr(w, 500, fmt.Errorf("could not remove it: %v", err))
-		return
+		return "", fmt.Errorf("could not remove it: %v", err)
 	}
 	now := time.Now()
 	os.Chtimes(dest, now, now) // the 14 days count from now
@@ -1306,7 +1319,7 @@ func (s *Server) deleteRelease(w http.ResponseWriter, r *http.Request) {
 		log.Printf("remove %s: %v", dir, err)
 	}
 	os.Remove(filepath.Dir(dir)) // the artist folder, if that was its last album (fails harmlessly otherwise)
-	writeJSON(w, map[string]any{"removed": true})
+	return "", nil
 }
 
 // trashSweep erases removed albums once they have sat in the trash for 14 days.
