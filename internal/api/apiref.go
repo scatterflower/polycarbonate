@@ -75,6 +75,8 @@ var apiDocs = map[string]string{
 	"DELETE /api/me/playlists/{id}":     "Delete a playlist.",
 	"POST /api/me/playlists/{id}/items": "Append to a playlist. Body: {tracks: [track ids], albums: [album ids]}.",
 	"PUT /api/me/playlists/{id}/items":  "Reorder or prune. Body: {order: [item ids]} is the new contents in order; items left out are removed.",
+	"GET /api/me/playlists/{id}/export": "The playlist as a portable file: {format: \"polycarbonate-playlist\", version: 1, name, exportedAt, tracks: [{title, artist, album, albumArtist, year, disc, trackNo, durationMs, mbid, discogsId}]}. No ids or paths: it can be brought into any server.",
+	"POST /api/me/playlists/import":      "Make a playlist from an exported file. Body: the exported JSON (tracks need a title; artist and album find the right one). Each track is looked up in this library by name. Returns {id, name, added, missing: [{title, artist, album}]}.",
 	"GET /api/me/lastfm":                "Whether Last.fm is configured, whether this account is linked, and how much artist data has been gathered.",
 	"POST /api/me/lastfm/connect":       "Start linking this account to Last.fm (returns a URL a person must approve).",
 	"POST /api/me/lastfm/finish":        "Finish the link. Body: {token}.",

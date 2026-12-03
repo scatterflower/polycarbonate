@@ -2794,3 +2794,8 @@ button.act.danger:hover { background: rgba(247, 118, 142, .12); }
 .delAlbums input { margin-right: 6px; vertical-align: -2px; }
 .siHelp { margin: 4px 0 10px; font-size: 12px; line-height: 1.45; color: var(--dim, #9a9da3); }
 .siHelp a { color: inherit; text-decoration: underline; }
+
+/* ---- playlist import ---- */
+.plMissing { max-height: 40vh; overflow-y: auto; border: 1px solid var(--border); }
+.plMissing .plRow { cursor: default; }
+@media (max-width: 680px) { #exportBox:not([readonly]) { font-size: 16px; } }

@@ -306,13 +306,14 @@ function renderPlaylists() {
     return;
   }
   el.innerHTML = `<button class="plCard plNew" data-new="1"><div class="cover"><div class="noart">${icon("plus")}</div></div><div class="t1">New playlist</div><div class="t2">&nbsp;</div></button>`
+    + `<button class="plCard plNew" data-import="1"><div class="cover"><div class="noart">${icon("file-up")}</div></div><div class="t1">Import playlist</div><div class="t2">&nbsp;</div></button>`
     + myPlaylists.map(p => `<button class="plCard" data-id="${p.id}"><div class="cover plMosaic">${mosaicHTML(p.art)}</div>
       <div class="t1">${esc(p.name)}</div><div class="t2">${plCount(p.count)}${p.totalMs ? ` · ${fmtDur(p.totalMs)}` : ""}</div></button>`).join("");
 }
 $("#playlistsView").onclick = e => {
   const c = e.target.closest(".plCard");
   if (!c) return;
-  if (c.dataset.new) createPlaylist({}, ""); else go(`playlist/${c.dataset.id}`);
+  if (c.dataset.new) createPlaylist({}, ""); else if (c.dataset.import) importPlaylistDialog(); else go(`playlist/${c.dataset.id}`);
 };
 
 function hidePlaylist() {
@@ -375,6 +376,95 @@ $("#plRename").onclick = async () => {
   try { await meJSON(`/api/me/playlists/${plShown.id}`, "PATCH", { name }); plShown.name = name; paintPlaylist(); updateCrumbs(); reloadPlaylists(); }
   catch (e) { meFail(e); }
 };
+// A playlist as a file: JSON that names each track the way a person would, so
+// it can be brought into any server (or kept as a backup).
+$("#plExport").onclick = async () => {
+  const p = plShown;
+  let text;
+  try { text = JSON.stringify(await meJSON(`/api/me/playlists/${p.id}/export`), null, 2); } catch (e) { meFail(e); return; }
+  const fileName = (p.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "playlist") + ".json";
+  const file = () => new File([text], fileName, { type: "application/json" });
+  // A page in a browser can hand over a download; inside the app only the
+  // system's share sheet can take a file out (where there is one).
+  const canShare = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [file()] }); } catch { return false; } })();
+  const canSave = !window.__TAURI__ || canShare;
+  openModal(`<div class="mhead"><h3>Export playlist <span class="mhSub">${esc(p.name)}</span></h3><button id="mClose">${icon("x")}</button></div>
+    <div class="mbody">
+      <textarea id="exportBox" readonly spellcheck="false" aria-label="Playlist as JSON"></textarea>
+      <div class="mfoot"><span id="mStatus" role="status"></span>${canSave ? `<button id="plSaveFile" class="act">Save file</button>` : ""}<button id="plCopy" class="primary">Copy</button></div>
+    </div>`);
+  $("#exportBox").value = text;
+  $("#mClose").onclick = closeModal;
+  $("#plCopy").onclick = async () => {
+    const box = $("#exportBox");
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else { box.select(); document.execCommand("copy"); box.setSelectionRange(0, 0); }
+      $("#mStatus").textContent = "Copied.";
+    } catch { $("#mStatus").textContent = "Copy failed. Select the box and copy it by hand."; }
+  };
+  if (canSave) $("#plSaveFile").onclick = async () => {
+    if (window.__TAURI__ || (TOUCH_FIRST && canShare)) {
+      try { await navigator.share({ files: [file()] }); } catch {}
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file());
+    a.download = fileName;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    $("#mStatus").textContent = "Saved.";
+  };
+};
+// Bring a playlist in: paste the JSON or choose the file.
+function importPlaylistDialog() {
+  openModal(`<div class="mhead"><h3>Import playlist</h3><button id="mClose">${icon("x")}</button></div>
+    <div class="mbody">
+      <textarea id="exportBox" spellcheck="false" aria-label="Playlist as JSON" placeholder="Paste a playlist here"></textarea>
+      <input id="plFile" type="file" accept=".json,application/json" hidden>
+      <div class="mfoot"><span id="mStatus" role="status"></span><button id="plChoose" class="act">Choose file</button><button id="plImport" class="primary" disabled>Import</button></div>
+    </div>`);
+  const box = $("#exportBox"), go_ = $("#plImport");
+  $("#mClose").onclick = closeModal;
+  box.oninput = () => { go_.disabled = !box.value.trim(); $("#mStatus").textContent = ""; };
+  $("#plChoose").onclick = () => $("#plFile").click();
+  $("#plFile").onchange = async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (f.size > 4 << 20) { $("#mStatus").textContent = "That file is too large."; return; }
+    box.value = await f.text();
+    box.oninput();
+  };
+  go_.onclick = async () => {
+    let data;
+    try { data = JSON.parse(box.value); } catch { $("#mStatus").textContent = "That is not a playlist file."; return; }
+    go_.disabled = true;
+    try {
+      const r = await meJSON("/api/me/playlists/import", "POST", data);
+      await reloadPlaylists();
+      if (!r.missing.length) {
+        closeModal();
+        showToast(`Imported "${r.name}" with ${plCount(r.added)}.`, false, { label: "Open", fn: () => go(`playlist/${r.id}`) });
+        return;
+      }
+      // Some of it is not in this library: say which.
+      openModal(`<div class="mhead"><h3>Imported <span class="mhSub">${esc(r.name)}</span></h3><button id="mClose">${icon("x")}</button></div>
+        <div class="mbody">
+          <p>${plCount(r.added)} added. ${r.missing.length === 1 ? "One track is" : `${r.missing.length} tracks are`} not in this library:</p>
+          <div class="plMissing">${r.missing.map(t => `<div class="plRow"><div class="plT"><div class="plTitle">${esc(t.title || "")}</div><div class="plSub">${esc(t.artist || "")}<span class="plAlbum">${esc(t.album || "")}</span></div></div></div>`).join("")}</div>
+          <div class="mrow"><button class="primary" id="plOpenNew">Open</button></div>
+        </div>`);
+      $("#mClose").onclick = closeModal;
+      $("#plOpenNew").onclick = () => { closeModal(); go(`playlist/${r.id}`); };
+    } catch (e) {
+      go_.disabled = false;
+      const m = (e && e.message) || "Import failed.";
+      $("#mStatus").textContent = m[0].toUpperCase() + m.slice(1);
+    }
+  };
+}
 $("#plDelete").onclick = () => {
   const p = plShown;
   openModal(`<div class="mhead"><h3>Delete playlist</h3><button id="mClose">${icon("x")}</button></div>

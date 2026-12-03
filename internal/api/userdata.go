@@ -36,6 +36,8 @@ func (s *Server) userDataRoutes() {
 	s.route("DELETE /api/me/playlists/{id}", s.deletePlaylist)
 	s.route("POST /api/me/playlists/{id}/items", s.addPlaylistItems)
 	s.route("PUT /api/me/playlists/{id}/items", s.orderPlaylistItems)
+	s.route("GET /api/me/playlists/{id}/export", s.exportPlaylist)
+	s.route("POST /api/me/playlists/import", s.importPlaylist)
 }
 
 func userDataErr(w http.ResponseWriter, err error) {
