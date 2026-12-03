@@ -1254,7 +1254,7 @@ html:has(#artistView:not([hidden])) { overflow: hidden; }
   background-color: rgba(35,36,40,.7);
   backdrop-filter: blur(10px);
 }
-#visParamsBtn, #npvClose, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn {
+#visParamsBtn, #npvClose, #lyrBtn, #npAddBtn, #npPartyBtn, #queueBtn, #fsBtn {
   background: rgba(35,36,40,.7);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
@@ -1959,7 +1959,7 @@ html { overflow-x: clip; }
   }
   #npvTools { order: -1; flex: 0 0 100%; margin: 0; gap: 6px; }
   #visSel { flex: 1; min-width: 0; height: 44px; }
-  #visParamsBtn, #npvClose, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn {
+  #visParamsBtn, #npvClose, #lyrBtn, #npAddBtn, #npPartyBtn, #queueBtn, #fsBtn {
     flex: none; width: 44px; height: 44px; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
   }
@@ -2049,8 +2049,8 @@ a.t1:hover .mq, a.t2a:hover .mq { text-decoration: underline; }
 /* ---- icon-only buttons carry no box ---- */
 /* A lone icon is the control: no border, no fill. Hover and "on" are shown by
    colour (and a faint wash), keyboard focus by the standard outline. */
-#filterBtn, #queueBtnTop, #npBtnTop, #appMenu, #navBtn,
-#visParamsBtn, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn, #npvClose,
+#filterBtn, #queueBtnTop, #partyBtn, #npBtnTop, #appMenu, #navBtn,
+#visParamsBtn, #lyrBtn, #npAddBtn, #npPartyBtn, #queueBtn, #fsBtn, #npvClose,
 #avClose, #arvClose, #varClose, #avMenuBtn, .arvMenuBtn, .arvPlay,
 #expander .actions .act, .usrDel, #queueDrawerClose, #navClose, #searchClear {
   border-color: transparent !important;
@@ -2059,7 +2059,7 @@ a.t1:hover .mq, a.t2a:hover .mq { text-decoration: underline; }
   color: var(--text-dim);
   transition: color .12s ease, background .12s ease;
 }
-:is(#filterBtn, #queueBtnTop, #npBtnTop, #appMenu, #navBtn, #visParamsBtn, #lyrBtn, #npAddBtn, #queueBtn, #fsBtn, #npvClose,
+:is(#filterBtn, #queueBtnTop, #partyBtn, #npBtnTop, #appMenu, #navBtn, #visParamsBtn, #lyrBtn, #npAddBtn, #npPartyBtn, #queueBtn, #fsBtn, #npvClose,
     #avClose, #arvClose, #varClose, #avMenuBtn, .arvMenuBtn, .arvPlay, #expander .actions .act, .usrDel,
     #queueDrawerClose, #navClose):hover { color: var(--text); background: rgba(255, 255, 255, .08) !important; }
 :is(#filterBtn, #queueBtnTop, #npBtnTop, #lyrBtn, #queueBtn, .queueTgl).on { color: var(--accent); }
@@ -2799,3 +2799,66 @@ button.act.danger:hover { background: rgba(247, 118, 142, .12); }
 .plMissing { max-height: 40vh; overflow-y: auto; border: 1px solid var(--border); }
 .plMissing .plRow { cursor: default; }
 @media (max-width: 680px) { #exportBox:not([readonly]) { font-size: 16px; } }
+
+/* ---- listening party ---- */
+.partyN { margin-left: 5px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.partyN:empty { display: none; }
+header #partyBtn, #npvTools #npPartyBtn { color: var(--accent); width: auto; padding: 0 8px; }
+#partyBtn[hidden], #npPartyBtn[hidden] { display: none; }
+/* a party plays straight through, and its queue is cleared by ending it */
+body.inParty #modeBtn, body.inParty #queueClear, body.inParty #queueSave { display: none; }
+/* listening without steering: nothing to drag or remove */
+body.partyListen .qGrip, body.partyListen button.qRm { visibility: hidden; }
+.partyList { margin-bottom: 18px; border: 1px solid var(--border); }
+.partyRow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.partyRow + .partyRow { border-top: 1px solid var(--border); }
+.partyRowT { flex: 1; min-width: 0; }
+.partyName { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.partySub { color: var(--text-dim); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.partySub > * + * { margin-left: 12px; }
+.partyHead { margin-bottom: 12px; }
+.partyHead .partyName { font-size: 16px; }
+.partyMembers { max-height: 34vh; overflow-y: auto; margin-bottom: 14px; border: 1px solid var(--border); }
+.partyM { display: flex; align-items: center; gap: 10px; padding: 7px 12px; }
+.partyM + .partyM { border-top: 1px solid var(--border); }
+.partyMN { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.partyTag { color: var(--text-dim); font-size: 11px; border: 1px solid var(--border); padding: 0 6px; line-height: 17px; }
+.partyF { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.partyF > span { flex: 0 0 96px; color: var(--text-dim); font-size: 12px; }
+.partyF input[type=text], .partyF select { flex: 1; min-width: 0; }
+#partyDlg input[type=text], #partyGateForm input {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 7px 9px; font: inherit;
+}
+#partyDlg input[type=text]:focus, #partyGateForm input:focus { outline: none; border-color: var(--accent); }
+.partyC { display: flex; align-items: center; gap: 9px; margin: 14px 0 0 108px; cursor: pointer; }
+.partyInv { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#partyInvForm { display: flex; gap: 6px; flex: 1 1 180px; min-width: 0; }
+#partyInvForm input { flex: 1; min-width: 0; }
+.partyChip { background: none; color: var(--text); border: 1px solid var(--border); padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.partyChip:hover { color: #f7768e; border-color: #f7768e; }
+#partyDlg .mfoot { flex-wrap: wrap; }
+#partyDlg .mfoot #mStatus { margin-right: auto; }
+#partyGate {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: var(--bg);
+}
+#partyGate[hidden] { display: none; }
+#partyGateBox {
+  width: min(360px, 100%); padding: 30px 28px;
+  background: var(--bg-raised); border: 1px solid var(--border);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .6);
+}
+#partyGateBox h2 { margin: 0 0 10px; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+#partyGateBox p { margin: 0 0 20px; color: var(--text-dim); }
+#partyGateForm { display: flex; gap: 8px; margin-bottom: 18px; }
+#partyGateForm[hidden] { display: none; }
+#partyGateForm input { flex: 1; min-width: 0; }
+/* a guest has the party and nothing else: no way "back" to a library */
+body.partyGuest #shareSignin, body.partyGuest #shareSignin2 { display: none !important; }
+@media (max-width: 680px) {
+  #partyDlg input[type=text], #partyDlg select, #partyGateForm input { font-size: 16px; }
+  .partyF { flex-wrap: wrap; gap: 6px; }
+  .partyF > span { flex-basis: 100%; }
+  .partyC { margin-left: 0; min-height: 44px; }
+}

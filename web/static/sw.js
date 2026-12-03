@@ -1,8 +1,8 @@
 // Polycarbonate service worker: app-shell cache for installability + offline fallback.
 // Network-first for same-origin GETs (so deploys show up immediately; the cache
 // is only used when offline). The API and media streams are never cached.
-const CACHE = "polycarbonate-shell-v1";
-const SHELL = ["/", "/app.js", "/style.css", "/vis.js", "/lucide.svg", "/manifest.json", "/icon-192.png"];
+const CACHE = "polycarbonate-shell-v2";
+const SHELL = ["/", "/app.js", "/userdata.js", "/party.js", "/style.css", "/vis.js", "/lucide.svg", "/manifest.json", "/icon-192.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

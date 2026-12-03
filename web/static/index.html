@@ -43,10 +43,12 @@
     <div id="filterMenu" class="dd" hidden></div>
   </div>
   <button id="npBtnTop" class="hdrBtn" title="Now playing" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#audio-lines"/></svg></button>
+  <button id="partyBtn" class="hdrBtn" title="Listening party" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#users"/></svg><span class="partyN"></span></button>
   <button id="queueBtnTop" class="hdrBtn queueTgl" title="Queue"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-music"/></svg></button>
   <div id="appMenuWrap">
     <button id="appMenu" title="Menu"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#menu"/></svg></button>
     <div id="appMenuDrop" hidden>
+      <button id="partyMenuBtn">Listening party</button>
       <button id="uploadBtn">Upload</button>
       <button id="scan">Rescan library</button>
       <button id="matchBtn">Match library</button>
@@ -136,6 +138,18 @@
     <h2>Polycarbonate</h2>
     <p>This link has expired or was removed.</p>
     <button id="shareGoneSignin" class="act">Sign in</button>
+  </div>
+</div>
+
+<div id="partyGate" hidden>
+  <div id="partyGateBox">
+    <h2 id="partyGateName"></h2>
+    <p id="partyGateSub" role="status"></p>
+    <form id="partyGateForm">
+      <input id="partyGuestName" type="text" maxlength="40" placeholder="Your name" aria-label="Your name" autocomplete="nickname">
+      <button class="primary">Join</button>
+    </form>
+    <button id="partyGateSignin" class="act">Sign in</button>
   </div>
 </div>
 
@@ -300,6 +314,7 @@
       <select id="visSel"></select>
       <button id="visParamsBtn" title="Visualization parameters"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#sliders-horizontal"/></svg></button>
       <button id="npAddBtn" title="Add to playlist" aria-label="Add this track to a playlist" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-plus"/></svg></button>
+      <button id="npPartyBtn" title="Listening party" hidden><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#users"/></svg><span class="partyN"></span></button>
       <button id="lyrBtn" title="Lyrics"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#mic-vocal"/></svg></button>
       <button id="queueBtn" class="queueTgl" title="Queue"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#list-music"/></svg></button>
       <button id="fsBtn" title="Fullscreen"><svg class="ic" viewBox="0 0 24 24"><use href="lucide.svg#maximize"/></svg></button>
@@ -323,6 +338,7 @@
 <script src="vis.js"></script>
 <script src="app.js"></script>
 <script src="userdata.js"></script>
+<script src="party.js"></script>
 <script src="match.js"></script>
 <script src="upload.js"></script>
 <script src="cd.js"></script>

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strconv"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -914,4 +915,56 @@ func (s *Store) ArtistForms() ([][3]string, error) {
 		out = append(out, f)
 	}
 	return out, rows.Err()
+}
+
+// TrackRowsByIDs returns tracks joined with their albums, in the order asked
+// for; ids the catalog does not have are left out.
+func (s *Store) TrackRowsByIDs(ids []int64) ([]TrackRow, error) {
+	byID := make(map[int64]TrackRow, len(ids))
+	const chunk = 500
+	for i := 0; i < len(ids); i += chunk {
+		part := ids[i:min(i+chunk, len(ids))]
+		args := make([]any, len(part))
+		for k, id := range part {
+			args[k] = id
+		}
+		rows, err := s.db.Query(`SELECT t.id, t.release_id, t.disc, t.trackno, t.title, t.artist,
+			t.duration_ms, t.codec, t.sample_rate, t.bits, t.channels, t.size,
+			r.album, r.album_artist, r.album_artist_sort, r.year, r.genre, r.media, r.label, r.source,
+			r.discogs_id, r.mb_id, r.is_various,
+			CASE WHEN r.art <> '' THEN 1 ELSE 0 END AS has_art,
+			t.title_o, t.title_t, t.artist_o, t.artist_t, t.trackno_sfx,
+			r.album_o, r.album_t, r.album_artist_o, r.album_artist_t
+			FROM track t JOIN release r ON r.id = t.release_id
+			WHERE t.id IN (?`+strings.Repeat(",?", len(part)-1)+`)`, args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var t TrackRow
+			if err := rows.Scan(&t.ID, &t.ReleaseID, &t.Disc, &t.TrackNo, &t.Title, &t.Artist,
+				&t.DurationMs, &t.Codec, &t.SampleRate, &t.Bits, &t.Channels, &t.Size,
+				&t.Album, &t.AlbumArtist, &t.AlbumArtistSort, &t.Year, &t.Genre, &t.Media, &t.Label, &t.Source,
+				&t.DiscogsID, &t.MBID, &t.IsVarious, &t.HasArt,
+				&t.TitleOriginal, &t.TitleTranslated, &t.ArtistOriginal, &t.ArtistTranslated, &t.TrackSuffix,
+				&t.AlbumOriginal, &t.AlbumTranslated, &t.AlbumArtistOriginal, &t.AlbumArtistTranslated); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			t.TrackLabel = trackLabel(t.TrackNo, t.TrackSuffix)
+			byID[t.ID] = t
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
+	}
+	out := make([]TrackRow, 0, len(ids))
+	for _, id := range ids {
+		if t, ok := byID[id]; ok {
+			out = append(out, t)
+		}
+	}
+	return out, nil
 }

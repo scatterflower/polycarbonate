@@ -87,6 +87,15 @@ that opens it without an account for 7 days (playback accounts get the plain,
 sign-in-required address). The landing is that track, album or artist with no
 library around it. Everything else on the server requires signing in.
 
+### Listening parties
+"Listening party" in the menu starts one from the queue or joins one the
+account is invited to. The host chooses who can come in (accounts invited by
+name, or anyone with the link, account or not) and whether everyone can steer
+or only the host. Everyone hears the same thing at the same moment; a button
+with the number listening sits in the top bar and Now Playing and opens the
+list of who is there. A guest gives a name and gets Now Playing and the queue,
+nothing else. Leaving puts back what was playing before.
+
 ### Accessibility
 Every control is named, focusable and operable from the keyboard; focus is
 always visible; sliders, tabs, dialogs and status messages carry roles; closed
@@ -218,3 +227,4 @@ drawers are inert; reduced motion is honoured.
 | 2026-12-01 | **Ready for the stores.** A new icon (the same drawing on a rounded tile for desktop, full-bleed for phones). Links to other sites always open in the system browser. Any account can delete itself (Settings, Account), with its password, after being shown what goes. A privacy page is served at `/privacy` and linked from the sign-in screen and Settings. Signing in to a server without https warns first, once per server. |
 | 2026-12-02 | **Phones play natively.** The iOS and Android apps play through the system's player (AVQueuePlayer; Media3 ExoPlayer), which owns the lock-screen controls and changes tracks itself; the web-view player remains as a choice under Settings, Output. Account deletion can take the account's uploaded albums with it (ones somebody else saved pass to them). The default upload folders are Unspecified, Purchases, Downloads and Rips; any other can be made. The privacy and support pages are also published at scatterflower.github.io/polycarbonate. |
 | 2026-12-03 | **Playlists go out and come in as files.** A playlist's Export gives it as JSON (copy it, or save the file); "Import playlist" on the Playlists tab takes one pasted or chosen. The file holds no ids or paths: each track is named (title, artist, album, length, position, the album's MusicBrainz/Discogs id), and importing looks each one up in the library it lands in, so a playlist moves between servers. Tracks the library does not have are left out and listed. |
+| 2026-12-03 | **Listening parties.** Anyone signed in can start a party from their queue: private (accounts invited by name, who are told with a toast offering Join) or by link (anyone holding it, with or without an account; library accounts and admins only, as for share links). The server holds the party's queue and clock and every listener follows it over an event stream, so play, pause, seek, skip and queue changes happen for everyone together and tracks change without a gap; a listener who can't steer can still stop their own sound and step back in. "Everyone can steer" is the host's choice. Who is listening is shown to all, guests marked as such. Parties are not stored: they end with the host, after half an hour empty, or on a server restart. A party plays straight through (no shuffle or repeat). |

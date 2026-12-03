@@ -37,6 +37,9 @@ const (
 	shareTrack  = byte('t')
 	shareAlbum  = byte('a')
 	shareArtist = byte('r')
+	// Not a signed token: a listening party open by link. Its address is the
+	// credential, and what it opens is whatever is in the party's queue.
+	shareParty = byte('p')
 )
 
 type shareKey [8]byte
@@ -80,6 +83,7 @@ type scope struct {
 	trackID   int64  // shareTrack
 	releaseID int64  // shareTrack (its release), shareAlbum
 	artist    string // shareArtist
+	party     string // shareParty
 	expires   int64
 }
 
@@ -156,6 +160,8 @@ func (s *Server) verifyShare(token string) (*scope, bool) {
 
 func (sc *scope) allowsRelease(s *Server, releaseID int64) bool {
 	switch sc.kind {
+	case shareParty:
+		return s.parties.partyHolds(sc.party, releaseID, true)
 	case shareTrack, shareAlbum:
 		return releaseID == sc.releaseID
 	case shareArtist:
@@ -166,6 +172,9 @@ func (sc *scope) allowsRelease(s *Server, releaseID int64) bool {
 }
 
 func (sc *scope) allowsTrack(s *Server, trackID int64) bool {
+	if sc.kind == shareParty {
+		return s.parties.partyHolds(sc.party, trackID, false)
+	}
 	if sc.kind == shareTrack {
 		return trackID == sc.trackID
 	}
@@ -252,6 +261,9 @@ func (s *Server) revokeShares(w http.ResponseWriter, r *http.Request) {
 func (s *Server) shared(w http.ResponseWriter, r *http.Request) *scope {
 	sc, ok := s.verifyShare(r.PathValue("token"))
 	if !ok {
+		if p := s.parties.linkParty(r.PathValue("token")); p != nil {
+			return &scope{kind: shareParty, party: p.id}
+		}
 		httpErr(w, 404, fmt.Errorf("this link has expired or is no longer valid"))
 		return nil
 	}
@@ -263,6 +275,11 @@ func (s *Server) shared(w http.ResponseWriter, r *http.Request) *scope {
 func (s *Server) shareInfo(w http.ResponseWriter, r *http.Request) {
 	sc := s.shared(w, r)
 	if sc == nil {
+		return
+	}
+	if sc.kind == shareParty {
+		// Nothing to browse: the party's own stream says what is playing.
+		writeJSON(w, map[string]any{"kind": "party", "party": sc.party, "releases": []any{}})
 		return
 	}
 	var ids []int64

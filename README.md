@@ -18,8 +18,10 @@ browser or from the apps for macOS, Windows, iOS and Android.
   against AccurateRip, encodes FLAC and uploads the album. A disc can also be played directly.
 - **Metadata**: match albums against MusicBrainz and Discogs, one at a time or in bulk, with
   every proposed change shown before it is written.
+- **Listening parties**: several people hear the same queue in step, invited by account name
+  or by a link that needs no account.
 - **Accounts**: three access levels (playback, library, admin), per-account libraries and
-  playlists, share links, and API tokens.
+  playlists (which can be exported and imported as files), share links, and API tokens.
 - **MCP endpoint**: an AI assistant can browse and (if its token allows) manage the library.
 
 ## Layout

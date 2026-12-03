@@ -48,6 +48,8 @@ type Server struct {
 	shareMu       sync.Mutex
 	shareKeyBytes []byte      // share-link signing secret (loaded on first use)
 	shareIdx      *shareIndex // what share links can currently resolve to
+
+	parties *partyHub // listening parties (in memory)
 }
 
 // route registers an API handler and notes its pattern.
@@ -68,6 +70,7 @@ func New(st *store.Store, sc *scan.Scanner, jl *journal.Journal, webDir, initial
 		limiter:      newLoginLimiter(),
 		transSem:     make(chan struct{}, 4),
 		anonTransSem: make(chan struct{}, 2),
+		parties:      newPartyHub(),
 	}
 
 	s.route("GET /api/releases", s.listReleases)
@@ -120,6 +123,7 @@ func New(st *store.Store, sc *scan.Scanner, jl *journal.Journal, webDir, initial
 	s.route("GET /api/share/{token}/stream/{id}", s.shareScoped((*scope).allowsTrack, s.stream))
 	s.route("GET /api/share/{token}/lyrics/{id}", s.shareScoped((*scope).allowsTrack, s.trackLyrics))
 	s.route("GET /api/share/{token}/art/{id}", s.shareScoped((*scope).allowsRelease, s.art))
+	s.partyRoutes()
 	s.userDataRoutes()
 	s.radioRoutes()
 	s.automatchRoutes()
@@ -132,7 +136,8 @@ func New(st *store.Store, sc *scan.Scanner, jl *journal.Journal, webDir, initial
 	s.route("DELETE /api/users/{name}", s.deleteUser)
 	// Identifies a Polycarbonate backend to a client that was just pointed at this URL.
 	s.route("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{"app": "polycarbonate", "api": 1})
+		// (The time lets a client line its clock up with the server's.)
+		writeJSON(w, map[string]any{"app": "polycarbonate", "api": 1, "now": time.Now().UnixMilli()})
 	})
 	s.ensureDefaultUser(initialPass)
 

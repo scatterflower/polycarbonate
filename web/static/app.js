@@ -55,7 +55,12 @@ saveConn();
 // A share link (#share/<token>) opens one track, album or artist for whoever
 // holds it: no sign-in, and nothing outside what it points at is reachable.
 // Views inside a shared album/artist live under the same prefix (#share/<token>/album/5).
-const SHARE = (/^#share\/([A-Za-z0-9_-]{20,64})(?:\/|$)/.exec(location.hash) || [])[1] || "";
+// A listening party's link (#party/<id>) opened in a browser that is not
+// signed in comes in the same way: as a guest who hears the party and nothing
+// else. (Signed in, the same address is an ordinary route: see party.js.)
+const PARTY_GUEST = (!IS_APP && !conn.auth[""]?.token && (/^#party\/([A-Za-z0-9_-]{22})(?:\/|$)/.exec(location.hash) || [])[1]) || "";
+const SHARE = (/^#share\/([A-Za-z0-9_-]{20,64})(?:\/|$)/.exec(location.hash) || [])[1] || PARTY_GUEST;
+const SHARE_PREFIX = PARTY_GUEST ? "party" : "share";
 const shareData = { kind: "", releases: new Map(), home: "" }; // filled by openShare
 const API_BASE = SHARE ? "" : conn.server;
 let authToken = SHARE ? "" : (conn.auth[API_BASE]?.token || "");
@@ -82,6 +87,7 @@ window.fetch = (input, init) => {
     // link carried, lyrics and media go through the link's own endpoints, and
     // every other request simply never happens.
     if (url.startsWith("/api/share/")) return _fetch(input, init);
+    if (PARTY_GUEST && (url.startsWith(`/api/parties/${PARTY_GUEST}/`) || url === "/api/ping")) return _fetch(input, init);
     let m;
     if ((m = /^\/api\/releases\/(\d+)$/.exec(url))) {
       const rel = shareData.releases.get(Number(m[1]));
@@ -336,7 +342,7 @@ function buildNavDrawer() {
     }).join("");
   }
 
-  const lib = [["#uploadBtn", "Upload"], ["#scan", "Rescan library"], ["#matchBtn", "Match library"], ["#batchBtn", "Analyze library"], ["#cdBtn", "CD"],
+  const lib = [["#partyMenuBtn", "Listening party"], ["#uploadBtn", "Upload"], ["#scan", "Rescan library"], ["#matchBtn", "Match library"], ["#batchBtn", "Analyze library"], ["#cdBtn", "CD"],
     ["#exportBtn", "Library export"], ["#variantsBtn", "Variants"], ["#settingsBtn", "Settings"]]
     .filter(([id]) => !$(id).hidden)
     .map(([id, l]) => `<button class="navItem" data-click="${id}">${l}</button>`).join("");
@@ -1309,9 +1315,17 @@ class Deck extends EventTarget {
   set currentTime(v) {
     if (!nativeOut.on) { this.el.currentTime = v; return; }
     this.n.t = v;
+    this.n.tAt = performance.now();
     nativeOut.invoke("audio_seek", { deck: this.idx, secs: v });
     this.fire("seeked");
     this.fire("timeupdate");
+  }
+  // The position this instant. A native player reports where it is only every
+  // so often; between reports, a playing one has moved on by the time passed.
+  get now() {
+    if (!nativeOut.on) return this.el.currentTime || 0;
+    const n = this.n;
+    return (n.t || 0) + (!n.paused && n.tAt ? Math.min(1, (performance.now() - n.tAt) / 1000) : 0);
   }
   get duration() { return nativeOut.on ? this.n.dur : this.el.duration; }
   get loop() { return nativeOut.on ? this.n.loop : this.el.loop; }
@@ -1353,6 +1367,7 @@ function onNativeAudio(e) {
     case "remote": window.polycarbonateMedia(e.action); break;
     case "time":
       d.n.t = e.pos;
+      d.n.tAt = performance.now(); // (reports come twice a second: see Deck.now)
       if (e.dur) d.n.dur = e.dur;
       d.fire("timeupdate");
       break;
@@ -1564,6 +1579,11 @@ let Q = [];
 let qIndex = -1;
 let queueOrig = null;  // shadow of the pre-shuffle order (null when not shuffled)
 let pending = null;    // preloaded next: {el, index}
+// A listening party being taken part in (party.js). While there is one, the
+// queue and the transport belong to the party: what the listener asks for is
+// sent to it, and the player follows what comes back.
+let party = null;
+const partyOn = () => !!(party && party.live);
 function cur() { return qIndex >= 0 && qIndex < Q.length ? Q[qIndex] : null; }
 
 // Build a queue entry from a release-like source (library release, or the CD
@@ -1645,6 +1665,7 @@ function playQueue(src, index) {
   setQueue(releaseToEntries(src), index);
 }
 function setQueue(entries, index) {
+  if (partyOn()) { partySetQueue(entries, index); return; }
   Q = entries;
   qIndex = index;
   queueOrig = null;
@@ -1653,6 +1674,7 @@ function setQueue(entries, index) {
   renderQueuePanel();
 }
 function enqueue(entries) {
+  if (partyOn()) { partyAdd(entries, false); return; }
   const wasEmpty = Q.length === 0;
   Q.push(...entries);
   if (queueOrig) queueOrig.push(...entries); // keep the shadow in sync
@@ -1660,6 +1682,7 @@ function enqueue(entries) {
   renderQueuePanel();
 }
 function playNextInQueue(entries) {
+  if (partyOn()) { partyAdd(entries, true); return; }
   if (!Q.length) { enqueue(entries); return; }
   Q.splice(qIndex + 1, 0, ...entries);
   if (queueOrig) queueOrig.push(...entries);
@@ -1667,6 +1690,7 @@ function playNextInQueue(entries) {
 }
 function removeFromQueue(i) {
   if (i < 0 || i >= Q.length) return;
+  if (partyOn()) { partyOp({ op: "remove", index: i }); return; }
   const e = Q[i];
   Q.splice(i, 1);
   if (queueOrig) { const j = queueOrig.indexOf(e); if (j >= 0) queueOrig.splice(j, 1); }
@@ -1705,6 +1729,7 @@ function stopPlayback() {
 function moveInQueue(from, insertAt) {
   if (from < 0 || from >= Q.length) return;
   if (insertAt === from || insertAt === from + 1) return; // dropped in place
+  if (partyOn()) { partyOp({ op: "move", from, to: insertAt }); return; }
   const e = Q[qIndex];
   const [m] = Q.splice(from, 1);
   let to = insertAt > from ? insertAt - 1 : insertAt;
@@ -1743,7 +1768,7 @@ let resumeAt = 0;
 let saveQTimer = 0;
 const Q_KEEP = 1500;
 function saveQueue() {
-  if (SHARE) return; // a shared-link visit never touches this browser's saved queue
+  if (SHARE || partyOn()) return; // a shared-link visit or a party never touches this browser's saved queue
   clearTimeout(saveQTimer);
   saveQTimer = setTimeout(() => {
     try {
@@ -1759,7 +1784,7 @@ function saveQueue() {
   }, 400);
 }
 function savePosition() {
-  if (SHARE) return;
+  if (SHARE || partyOn()) return;
   try {
     if (cur() && audio.src && !T.loading) savePositionAt(Math.floor(seekBase + (audio.currentTime || 0)));
   } catch {}
@@ -1769,7 +1794,7 @@ function savePosition() {
 // the new track at the old one's last position: its tail end, or past it.
 function savePositionAt(pos) {
   const e = cur();
-  try { if (e && e.kind === "lib" && !SHARE) localStorage.setItem("polycarbonate.queuePos", `${e.tid}:${Math.max(0, Math.floor(pos))}`); } catch {}
+  try { if (e && e.kind === "lib" && !SHARE && !partyOn()) localStorage.setItem("polycarbonate.queuePos", `${e.tid}:${Math.max(0, Math.floor(pos))}`); } catch {}
 }
 function restoreQueue() {
   if (Q.length || SHARE) return;
@@ -2113,6 +2138,7 @@ function tryPlay() {
         return;
       }
       T.want = false; // (no one asked: the browser wants a tap first)
+      if (partyOn()) party.localPaused = true; // (the party goes on; pressing play joins back in)
       T.pausedAt = T.pausedAt || Date.now();
       setState("paused");
       showToast("Press play to start.");
@@ -2122,6 +2148,7 @@ function tryPlay() {
   });
 }
 function userPause() {
+  if (partyOn() && !party.applying) { partyPause(); return; }
   T.want = false;
   T.asked = 0;
   T.resuming = false;
@@ -2158,7 +2185,7 @@ function recover() {
   // that back: say so and move on.
   const e = cur();
   if (T.attempt === 1) trackGone(e).then(gone => {
-    if (!gone || cur() !== e || !T.want) return;
+    if (!gone || cur() !== e || !T.want || partyOn()) return;
     clearTimeout(T.timer);
     netPoorUntil = poorBefore; // (a missing track says nothing about the connection)
     removeFromQueue(qIndex);
@@ -2225,6 +2252,7 @@ setInterval(() => {
 // already physically shuffled, so shuffle just plays through it (looping).
 function plannedNext() {
   if (!Q.length) return -1;
+  if (partyOn()) return qIndex < Q.length - 1 ? qIndex + 1 : -1; // a party plays straight through
   if (playMode === "looptrack") return qIndex;
   if (qIndex < Q.length - 1) return qIndex + 1;
   return (playMode === "loopall" || playMode === "shuffle") ? 0 : -1;
@@ -2381,6 +2409,7 @@ function markPlaying() {
 // loaded yet (e.g. just opened a #song/ link, or highlighted a track) it starts
 // from the highlighted album track, else from the current queue.
 function transportPlay() {
+  if (partyOn()) { partyToggle(); return; }
   if (cur() && T.want) { userPause(); return; }
   if (!cur() || (!audio.src && !resumeAt && !T.pos)) {
     // nothing loaded yet: start from the highlighted album track, else the queue
@@ -2423,6 +2452,7 @@ function transportPlay() {
 function seekTo(target) {
   const trk = cur();
   if (!trk) return;
+  if (partyOn() && !party.applying) { partySeek(target); return; }
   target = Math.max(0, target);
   T.pos = target;
   T.moved = Date.now();
@@ -2432,6 +2462,7 @@ function seekTo(target) {
 $("#toggle").onclick = transportPlay;
 $("#prev").onclick = () => {
   if (!cur()) return;
+  if (partyOn()) { partyOp({ op: "prev" }); return; }
   T.asked = Date.now();
   if (T.pos > 3 || qIndex <= 0) seekTo(0);
   else { qIndex--; playCurrent(); }
@@ -2439,6 +2470,7 @@ $("#prev").onclick = () => {
 $("#next").onclick = nextTrack;
 function nextTrack() {
   if (!cur()) return;
+  if (partyOn()) { partyOp({ op: "next" }); return; }
   T.asked = Date.now(); // always the listener (the queue moving on by itself goes through trackEnd)
   const ni = plannedNext();
   if (ni >= 0 && ni !== qIndex) { qIndex = ni; playCurrent(); return; }
@@ -2468,6 +2500,7 @@ function paintModeBtns() {
   }
 }
 function cycleMode() {
+  if (partyOn()) return;
   const i = PLAY_MODES.findIndex(x => x[0] === playMode);
   const prev = playMode;
   playMode = PLAY_MODES[(i + 1) % PLAY_MODES.length][0];
@@ -2578,6 +2611,7 @@ eachAudio("pause", onActive(() => {
   T.pauseTimer = setTimeout(() => {
     if (!T.want || T.loading || T.state === "retrying" || !audio.paused || audio.ended) return;
     T.want = false;
+    if (partyOn()) party.localPaused = true;
     T.pausedAt = T.pausedAt || Date.now();
     setState("paused");
   }, 150);
@@ -2586,7 +2620,7 @@ eachAudio("pause", onActive(() => {
 // On a phone this is the system handing the audio back after a call. The
 // stream has sat idle for as long as the call took, so it gets the same short
 // leash as any other resume.
-eachAudio("play", onActive(() => { if (!T.want) { T.want = true; T.moved = T.asked = Date.now(); T.resuming = !T.loading && !nativeOut.on && !cdPlaying; setState("loading"); } }));
+eachAudio("play", onActive(() => { if (!T.want) { if (partyOn()) party.localPaused = false; T.want = true; T.moved = T.asked = Date.now(); T.resuming = !T.loading && !nativeOut.on && !cdPlaying; setState("loading"); } }));
 { let lastSave = 0; eachAudio("timeupdate", onActive(() => { const n = Date.now(); if (n - lastSave > 5000) { lastSave = n; savePosition(); } })); }
 // Coming back to the app: make sure what's shown is what's happening.
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { paintTransport(); if (cur()) paintSeek(curTrackDur() ? Math.min(1, (seekBase + (audio.currentTime || 0)) / curTrackDur()) : 0); } });
@@ -4801,6 +4835,7 @@ $("#queueList").addEventListener("click", ev => {
   const i = Number(row.dataset.qi);
   if (ev.target.closest(".qRm")) { ev.stopPropagation(); removeFromQueue(i); return; }
   if (ev.target.closest(".qAdd")) { ev.stopPropagation(); if (Q[i]) pickPlaylist({ tracks: [Q[i].tid] }, Q[i].title); return; }
+  if (partyOn()) { partyOp({ op: "jump", index: i }); return; }
   qIndex = i; playCurrent();
 });
 // Any part of a row picks it up. With a mouse the drag starts once the pointer
@@ -4843,7 +4878,7 @@ document.addEventListener("keydown", e => {
 });
 $("#queueClear").onclick = () => {
   // keep the current track, drop the rest
-  if (Q.length < 2) return;
+  if (Q.length < 2 || partyOn()) return;
   const undo = { Q, qIndex, queueOrig };
   Q = [Q[qIndex]];
   qIndex = 0;
@@ -5528,10 +5563,11 @@ const tabRoute = () => (SHARE ? shareData.home : view === "albums" ? "" : view);
 const routeKind = r => (r || "").split("/")[0] || "albums";
 // Inside a share link every route sits under the link's own prefix, so a
 // reload (or forwarding the address) keeps the token.
-const routeURL = r => (SHARE ? `#share/${SHARE}${r ? "/" + r : ""}` : r ? "#" + r : location.pathname + location.search);
+const routeURL = r => (SHARE ? `#${SHARE_PREFIX}/${SHARE}${r ? "/" + r : ""}` : r ? "#" + r : location.pathname + location.search);
 const hashRoute = () => {
   const h = location.hash.slice(1);
-  return SHARE ? (h.startsWith(`share/${SHARE}`) ? h.slice(`share/${SHARE}`.length).replace(/^\//, "") : null) : h;
+  const pre = `${SHARE_PREFIX}/${SHARE}`;
+  return SHARE ? (h.startsWith(pre) ? h.slice(pre.length).replace(/^\//, "") : null) : h;
 };
 
 // Ask for a route. Requests made in the same tick collapse to the last one, so
@@ -5621,6 +5657,16 @@ async function applyRoute(route) {
     if (under !== false) underTitle = document.title;
   };
   try {
+    // A party's address, opened signed in: offer to join, over wherever this is.
+    if (k === "party" && !SHARE) {
+      const back = prev == null || routeKind(prev) === "party" ? tabRoute() : prev;
+      curRoute = prev;
+      trail.pop();
+      history.replaceState(history.state, "", routeURL(back));
+      if (p[1]) partyOpenLink(p[1]);
+      if (back !== prev) await applyRoute(back);
+      return;
+    }
     if (k === "now") {
       if (!cur() && !SHARE) { curRoute = underRoute; history.replaceState({}, "", routeURL(underRoute)); return; }
       await showNowPlaying();
@@ -6126,6 +6172,7 @@ async function copyLink(plain) {
 // artist page.
 async function openShare() {
   document.body.classList.add("shareMode");
+  if (PARTY_GUEST) return; // party.js takes it from here
   let d = null;
   try { const r = await fetch(`/api/share/${SHARE}`); if (r.ok) d = await r.json(); } catch {}
   if (!d || !d.releases || !d.releases.length) { $("#shareGone").hidden = false; return; }

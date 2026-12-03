@@ -91,6 +91,16 @@ func requiredRole(method, path string) string {
 	if seg[0] == "share" && !writeMethod(method) {
 		return ""
 	}
+	// Listening parties. Starting one, and the list of one's own, need an
+	// account. What happens inside a party is open to its guests as well:
+	// those handlers decide for themselves who is asking (an invited
+	// account, or a guest holding the key the party gave it).
+	if seg[0] == "parties" {
+		if len(seg) >= 3 {
+			return ""
+		}
+		return RolePlayback
+	}
 	if seg[0] == "shares" {
 		if last == "revoke" {
 			return RoleAdmin // invalidates every outstanding link
